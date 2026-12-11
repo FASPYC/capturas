@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>FASPYC Capturas</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e5c47">
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; padding: 8px 12px 30px; background: #ffffff; color: #111111; }
+  h1 { font-size: 17px; margin: 6px 0; }
+  label { display: block; font-weight: bold; font-size: 13px; margin: 8px 0 3px; }
+  input, textarea { width: 100%; box-sizing: border-box; font-size: 24px; padding: 6px 10px; border: 2px solid #888888; border-radius: 10px; font-family: Arial, sans-serif; }
+  textarea { font-size: 17px; min-height: 140px; }
+  button { width: 100%; margin-top: 8px; font-size: 16px; font-weight: bold; padding: 13px 4px; border: 0; border-radius: 10px; color: #ffffff; background: #0e5c47; }
+  button:disabled { background: #999999 !important; color: #ffffff !important; border-color: #999999 !important; }
+  .pant { display: none; }
+  .fila { display: flex; gap: 10px; }
+  .col { flex: 1; min-width: 0; }
+  .o { text-align: center; font-size: 13px; color: #777777; margin: 12px 0 0; }
+  .grande { padding: 34px 4px; font-size: 19px; margin-top: 16px; }
+  .azul { background: #3d85c6; }
+  .azul2 { background: #1a73e8; }
+  .rojo { background: #990000; }
+  .blanco { background: #ffffff; color: #0e5c47; border: 2px solid #0e5c47; }
+  .bAzul { background: #ffffff; color: #1a73e8; border: 2px solid #1a73e8; }
+  .bNaranja { background: #ffffff; color: #b45f06; border: 2px solid #b45f06; }
+  #barra { display: flex; gap: 6px; margin-bottom: 4px; }
+  #barra div { flex: 1; border-radius: 8px; padding: 5px; font-size: 12px; font-weight: bold; text-align: center; }
+  #eReloj { border-radius: 8px; padding: 4px; font-size: 11px; font-weight: bold; text-align: center; margin-bottom: 6px; }
+  .verde { background: #d9ead3; color: #1e4620; }
+  .amar { background: #fff2cc; color: #7f6000; }
+  .rosa { background: #f4cccc; color: #7a0000; }
+  .card { border: 1px solid #cccccc; border-radius: 10px; padding: 9px; margin-top: 9px; font-size: 15px; }
+  .card.pes { background: #eeeeee; }
+  .card.con { background: #cfe2f3; border-color: #3d85c6; }
+  .card b { display: block; margin-bottom: 3px; }
+  .gris { color: #666666; font-size: 13px; }
+  #fm { display: flex; gap: 6px; margin: 4px 0; }
+  #fm div { flex: 1; text-align: center; color: #ffffff; font-weight: bold; font-size: 15px; padding: 6px; border-radius: 8px; background: #0e5c47; }
+  #fm div + div { background: #14806a; }
+  #selPes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  #selPes button { flex: 1 1 30%; margin: 0; padding: 9px 2px; font-size: 14px; background: #ffffff; color: #3d85c6; border: 2px solid #3d85c6; }
+  #selPes button.sel { background: #3d85c6; color: #ffffff; }
+  .filaPT { display: flex; gap: 10px; margin-top: 10px; }
+  #bP { flex: 1; background: #8b1e1e; font-size: 24px; margin-top: 0; }
+  #bT { flex: 3; background: #d26a68; font-size: 24px; margin-top: 0; padding: 8px 4px; line-height: 1.1; }
+  #bT small { display: block; font-size: 12px; font-weight: normal; }
+  .msg { display: none; margin-top: 6px; padding: 8px; border-radius: 10px; font-size: 16px; white-space: pre-line; }
+  #hist { margin-top: 6px; font-size: 15px; font-weight: bold; color: #333333; word-break: break-all; }
+  .circ { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 50%; background: #d32f2f; color: #ffffff; font-size: 13px; }
+  .caja { display: none; margin-top: 6px; padding: 8px; border-radius: 10px; background: #fff2cc; border: 2px solid #bf9000; }
+  .caja div.t { white-space: pre-line; font-size: 17px; font-weight: bold; color: #444444; }
+  .caja small { display: block; font-size: 11px; font-weight: normal; }
+  .ecap { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #dddddd; padding: 7px 0; font-size: 16px; }
+  .ecap.t { background: #fbeaea; }
+  .ecap .n { width: 24px; color: #777777; font-size: 13px; }
+  .ecap .v { flex: 1; }
+  .ecap button { width: auto; margin: 0; padding: 7px 10px; font-size: 13px; }
+  .ecap input { width: 70px; font-size: 18px; padding: 4px 6px; }
+  #resLista div { border-bottom: 1px solid #dddddd; padding: 5px 0; font-size: 15px; }
+  #escaner { display: none; position: fixed; inset: 0; background: #000000; z-index: 50; padding: 12px; box-sizing: border-box; }
+  #escaner video { width: 100%; max-height: 70vh; border-radius: 10px; background: #222222; }
+  #escMsg { color: #ffffff; text-align: center; font-size: 16px; margin-top: 10px; white-space: pre-line; }
+</style>
+</head>
+<body>
+  <div id="barra"><div id="eRed"></div><div id="ePend"></div></div>
+  <div id="eReloj"></div>
+  <div id="rech" class="msg rosa"></div>
+
+  <!-- 1 · INICIO -->
+  <div id="pInicio" class="pant">
+    <h1>FASPYC CAPTURAS</h1>
+    <button id="bEscMia" class="grande">📷 ESCANEAR MI PLICA</button>
+    <div class="o">— o si falla la cámara, escríbalo a mano —</div>
+    <div class="fila">
+      <div class="col"><label>MI DORSAL</label><input id="iDor" inputmode="numeric" maxlength="3" autocomplete="off"></div>
+      <div class="col"><label>CÓDIGO DE MI PLICA</label><input id="iCod" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+    </div>
+    <div class="fila">
+      <div class="col"><label>MANGA QUE CONTROLO</label><input id="iMan" inputmode="numeric" maxlength="2" autocomplete="off"></div>
+      <div class="col"><label>DORSAL DEL PESCADOR</label><input id="iPes" inputmode="numeric" maxlength="3" autocomplete="off"></div>
+    </div>
+    <button id="bManual">CONTINUAR</button>
+    <div id="mInicio" class="msg rosa"></div>
+  </div>
+
+  <!-- 2 · LO QUE LE TOCA -->
+  <div id="pFase" class="pant">
+    <h1 id="fTit"></h1>
+    <div id="fLista"></div>
+    <button id="bOtra" class="blanco">ESCANEAR OTRA PLICA</button>
+  </div>
+
+  <!-- 3 · REGISTRO DE CAPTURAS -->
+  <div id="pReg" class="pant">
+    <h1>REGISTRO DE CAPTURAS</h1>
+    <div id="fm"><div id="rFase"></div><div id="rManga"></div></div>
+    <div id="selPes"></div>
+    <div id="rPes" class="card con"></div>
+    <div id="conf" class="caja"><div id="confTxt" class="t"></div>
+      <button id="bSi" style="background:#38761d">SÍ, REGISTRAR</button>
+      <button id="bNo" class="rojo">NO, CORREGIR</button></div>
+    <div id="pq" class="caja"><div id="pqTxt" class="t"></div>
+      <button id="pqControl" style="background:#8b1e1e">AL CONTROL<small>se anota P</small></button>
+      <button id="pqPescador" style="background:#555555">AL PESCADOR<small>no se anota</small></button>
+      <button id="pqCancelar" class="blanco">CANCELAR</button></div>
+    <div id="msg" class="msg"></div>
+    <div id="hist"></div>
+    <label>LONGITUD (cm)</label>
+    <input id="iMed" inputmode="numeric" maxlength="3" autocomplete="off" style="text-align:center">
+    <button id="bEnviar" class="azul2" style="padding:22px 4px;font-size:18px">ENVIAR CAPTURA</button>
+    <div class="filaPT">
+      <button id="bP">P</button>
+      <button id="bT">T<small id="tTxt">Menores de la medida mínima · 15 ptos</small></button>
+    </div>
+    <button id="bFinManga" class="azul" style="display:none">FIN DE MANGA (CUPO COMPLETO)</button>
+    <button id="bEditar" class="bAzul">✎ EDITAR CAPTURAS</button>
+    <button id="bInc" class="bNaranja">✍ ESCRIBIR INCIDENCIA</button>
+    <button id="bFin" class="rojo">FINALIZAR</button>
+  </div>
+
+  <!-- 4 · EDITAR CAPTURAS -->
+  <div id="pEdit" class="pant">
+    <h1>EDITAR CAPTURAS</h1>
+    <div id="eSub" class="gris"></div>
+    <div id="eMsg" class="msg"></div>
+    <div id="eLista"></div>
+    <button id="bVolverEd">VOLVER AL REGISTRO</button>
+  </div>
+
+  <!-- 5 · INCIDENCIA -->
+  <div id="pInc" class="pant">
+    <h1 id="incTit">INCIDENCIA</h1>
+    <textarea id="incTexto" maxlength="1500" placeholder="Escriba aquí la incidencia…"></textarea>
+    <div id="incMsg" class="msg rosa"></div>
+    <button id="bIncEnviar" style="background:#b45f06">ENVIAR AL DIRECTOR DE LA PRUEBA</button>
+    <button id="bIncCancelar" class="blanco">CANCELAR</button>
+  </div>
+
+  <!-- 6 · RESUMEN FINAL -->
+  <div id="pRes" class="pant">
+    <h1>RESUMEN DE CAPTURAS</h1>
+    <div id="resLista"></div>
+    <div id="resTot" class="card"></div>
+    <div class="msg amar" style="display:block">COMPRUEBE CON EL PESCADOR QUE LOS DATOS SON CORRECTOS.
+Si hay algún error, corríjalo o avise al responsable de la competición.</div>
+    <div id="resPend" class="msg rosa"></div>
+    <button id="bResVolver" class="blanco">VOLVER AL REGISTRO</button>
+    <button id="bResTerminar" class="rojo">TERMINAR</button>
+  </div>
+
+  <!-- ESCÁNER DE QR -->
+  <div id="escaner">
+    <video id="vid" playsinline muted></video>
+    <canvas id="cv" style="display:none"></canvas>
+    <div id="escMsg">Apunte la cámara al QR de la plica</div>
+    <button id="bEscCancelar" class="blanco">CANCELAR</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="datos.js"></script>
+  <script src="qr.js"></script>
+  <script src="pantalla.js"></script>
+</body>
+</html>

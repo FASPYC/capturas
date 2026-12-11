@@ -46,17 +46,28 @@ el('bEscMia').addEventListener('click', function () {
     empezarSesion(p);
   });
 });
-['iDor', 'iCod', 'iMan', 'iPes'].forEach(function (i) {
+['iDor', 'iCod'].forEach(function (i) {
   el(i).addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
 });
 el('bManual').addEventListener('click', function () {
-  var d = el('iDor').value, k = el('iCod').value, m = el('iMan').value, p = el('iPes').value;
+  var d = el('iDor').value, k = el('iCod').value, b = this;
   if (!d) return mostrar('mInicio', 'rosa', 'Escriba SU DORSAL.');
   if (!/^\d{4}$/.test(k)) return mostrar('mInicio', 'rosa', 'Escriba el CÓDIGO DE SU PLICA (4 cifras).');
-  if (!(Number(m) >= 1 && Number(m) <= 24)) return mostrar('mInicio', 'rosa', 'Escriba la MANGA QUE CONTROLA (está en su plica).');
-  if (!p) return mostrar('mInicio', 'rosa', 'Escriba el DORSAL DEL PESCADOR que controla (está en su plica).');
-  if (p === d) return mostrar('mInicio', 'rosa', 'No puede controlarse a sí mismo. Revise el dorsal del pescador.');
-  empezarSesion({ t: 'M', c: '', e: '', d: Number(d), n: '', f: '', k: k, min: 0, cupo: 0, m: [{ m: Number(m), a: 'C', p: [{ d: Number(p), n: '', t: '' }] }] });
+  if (!hayPlicas()) {
+    bajarPlicas(true);
+    return mostrar('mInicio', 'rosa', 'Este móvil todavía no tiene los datos del sorteo.\nAbra la app en un sitio con cobertura y vuelva a intentarlo, o escanee el QR de su plica.');
+  }
+  mostrar('mInicio', 'rosa', '');
+  b.disabled = true; b.textContent = 'COMPROBANDO…';
+  abrirPlica(d, k).then(function (p) {
+    b.disabled = false; b.textContent = 'CONTINUAR';
+    if (!p) return mostrar('mInicio', 'rosa', 'El dorsal o el código no son correctos.\nRevíselos en su plica o escanee el QR.');
+    p.via = 'MANUAL';
+    empezarSesion(p);
+  }, function () {
+    b.disabled = false; b.textContent = 'CONTINUAR';
+    mostrar('mInicio', 'rosa', 'No se ha podido comprobar. Vuelva a intentarlo o escanee el QR de su plica.');
+  });
 });
 
 // ================= 2 · LO QUE LE TOCA =================
@@ -86,7 +97,7 @@ el('fLista').addEventListener('click', function (ev) {
     act = { i: i, sel: 0, enc: null };
     var x = ses.m[i];
     if (!esLago() && x.p.length === 1) {               // río: el encuentro guarda la hora
-      var it = encolar(Object.assign(base(), { tipo: 'encuentro', plica: ses.t === 'M' ? 'MANUAL' : 'QR', codigo: ses.k || '' }));
+      var it = encolar(Object.assign(base(), { tipo: 'encuentro', plica: (ses.t === 'M' || ses.via === 'MANUAL') ? 'MANUAL' : 'QR', codigo: ses.k || '' }));
       act.enc = it.ts;
     }
     guardarSes();
@@ -95,7 +106,7 @@ el('fLista').addEventListener('click', function (ev) {
 });
 el('bOtra').addEventListener('click', function () {
   ses = null; act = null; guardarSes();
-  ['iDor', 'iCod', 'iMan', 'iPes'].forEach(function (i) { el(i).value = ''; });
+  ['iDor', 'iCod'].forEach(function (i) { el(i).value = ''; });
   mostrar('mInicio', 'rosa', '');
   ver('pInicio');
 });

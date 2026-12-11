@@ -1,0 +1,11 @@
+{
+  "name": "FASPYC Capturas",
+  "short_name": "Capturas",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#0e5c47",
+  "lang": "es"
+}

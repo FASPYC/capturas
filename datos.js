@@ -107,14 +107,73 @@ function pintarEstado() {
   } else re.style.display = 'none';
 }
 
+// ---------- Plicas del campeonato (cifradas: cada una solo se abre con su dorsal y su código) ----------
+var plicasApp = lsGet('fc_plicas', { version: '', lista: [], cuando: 0 });
+var bajandoPlicas = false;
+
+function bajarPlicas(forzar) {
+  if (bajandoPlicas) return;
+  if (!forzar && Date.now() - (plicasApp.cuando || 0) < 10 * 60000) return;   // como mucho cada 10 minutos
+  bajandoPlicas = true;
+  llamar({ accion: 'plicas' }, function (r) {
+    bajandoPlicas = false;
+    if (!r || !r.ok || !r.plicas) return;                                   // sin cobertura: se queda con lo que ya tenía
+    hayRed = true;
+    if (r.plicas.length || !plicasApp.lista.length) plicasApp = { version: r.version || '', lista: r.plicas, cuando: Date.now() };
+    else plicasApp.cuando = Date.now();
+    lsSet('fc_plicas', plicasApp);
+    pintarEstado();
+  });
+}
+
+function utf8(t) { return new TextEncoder().encode(t); }
+function sha(bytes) { return crypto.subtle.digest('SHA-256', bytes).then(function (b) { return new Uint8Array(b); }); }
+function unir(a, b) { var r = new Uint8Array(a.length + b.length); r.set(a, 0); r.set(b, a.length); return r; }
+
+// Misma clave que en la hoja: SHA-256 repetido 300 veces sobre "código|sal"
+function claveDe(codigo, sal) {
+  var p = Promise.resolve(utf8(codigo + '|' + sal));
+  for (var i = 0; i < 300; i++) p = p.then(sha);
+  return p;
+}
+
+function descifrar(x, codigo, sal) {
+  var datos = Uint8Array.from(atob(x), function (c) { return c.charCodeAt(0); });
+  return claveDe(codigo, sal).then(function (k) {
+    var bloques = [];
+    for (var blk = 0; blk * 32 < datos.length; blk++) bloques.push(sha(unir(k, utf8(String(blk)))));
+    return Promise.all(bloques);
+  }).then(function (bl) {
+    var out = new Uint8Array(datos.length);
+    for (var i = 0; i < datos.length; i++) out[i] = datos[i] ^ bl[Math.floor(i / 32)][i % 32];
+    return JSON.parse(new TextDecoder().decode(out));
+  });
+}
+
+// Busca la plica de ese dorsal que se abre con ese código. Devuelve la plica o null.
+function abrirPlica(dorsal, codigo) {
+  var mias = plicasApp.lista.filter(function (p) { return Number(p.d) === Number(dorsal); });
+  var i = 0;
+  function siguiente() {
+    if (i >= mias.length) return Promise.resolve(null);
+    var p = mias[i++];
+    return descifrar(p.x, String(codigo), p.s).then(function (pl) {
+      return (pl && Number(pl.d) === Number(dorsal) && String(pl.k) === String(codigo)) ? pl : siguiente();
+    }, siguiente);
+  }
+  return siguiente();
+}
+function hayPlicas() { return plicasApp.lista.length > 0; }
+
 // ---------- Arranque ----------
-window.addEventListener('online', function () { hayRed = true; pintarEstado(); enviarCola(); comprobarReloj(); });
+window.addEventListener('online', function () { hayRed = true; pintarEstado(); enviarCola(); comprobarReloj(); bajarPlicas(true); });
 window.addEventListener('offline', function () { hayRed = false; pintarEstado(); });
-document.addEventListener('visibilitychange', function () { if (!document.hidden) { enviarCola(); comprobarReloj(); } });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { enviarCola(); comprobarReloj(); bajarPlicas(false); } });
 setInterval(function () { if (cola.length) enviarCola(); else comprobarReloj(); }, 60000);
 document.addEventListener('DOMContentLoaded', function () {
   var re = document.getElementById('rech');
   if (re) re.addEventListener('click', function () { rechazadas = []; guardarTodo(); pintarEstado(); });
   pintarEstado();
   if (cola.length) enviarCola(); else comprobarReloj();
+  bajarPlicas(true);
 });

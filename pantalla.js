@@ -293,6 +293,8 @@ el('bFin').addEventListener('click', function () {
 });
 el('bResVolver').addEventListener('click', function () { pintarReg(); });
 el('bResTerminar').addEventListener('click', function () {
+  // Aviso a la hoja de que este control ha finalizado (pinta en verde, como /finalizarfase de Telegram)
+  mg().p.forEach(function (p) { encolar(Object.assign(base(), { tipo: 'fin', pescador: Number(p.d) })); });
   var h = lsGet('fc_hechas', []); h.push(ses.id + '|' + mg().m); lsSet('fc_hechas', h.slice(-200));
   act = null; guardarSes(); pintarFase();
 });

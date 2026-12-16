@@ -1,7 +1,7 @@
 // ================= FASPYC CAPTURAS · datos.js =================
 // Guarda en el móvil, envía al receptor cuando hay cobertura, sin perder ni duplicar nada,
 // y comprueba el reloj del móvil con la hora oficial.
-var RECEPTOR = 'https://script.google.com/macros/s/AKfycbzrvAjLz6q9Umw0Y03xGbNZ5GCRxcLoS79uUqGBshqr8DjWvLS7HtJJ6TAWsiGTSwiTQQ/exec';
+var RECEPTOR = 'https://script.google.com/macros/s/AKfycbxpoXrTc3w7z704OfIYN96cKWFWS-6ygJf38vIv11rHIrRFhisT33e6V3ksPtqx6geN/exec';   // RECEPTOR SALMONIDOS (SALMONIDOS MANGAS)
 
 // ---------- Almacén del móvil ----------
 function lsGet(k, def) { try { var t = localStorage.getItem(k); return t ? JSON.parse(t) : def; } catch (e) { return def; } }
@@ -10,6 +10,10 @@ function nuevoId() { return Date.now().toString(36) + Math.random().toString(36)
 function p2(x) { return (x < 10 ? '0' : '') + x; }
 function horaTxt(ts) { var d = new Date(ts); return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); }
 function puntosDe(m) { var n = Number(m); return n === 0 ? 15 : (n * n * n) / 100 + 300; }
+
+// Marca propia de este móvil (una plica solo puede usarse en un móvil)
+var MOVIL = lsGet('fc_movil', '');
+if (!MOVIL) { MOVIL = 'M' + nuevoId(); lsSet('fc_movil', MOVIL); }
 
 var cola = lsGet('fc_cola', []);          // pendientes de enviar, en orden
 var caps = lsGet('fc_caps', []);          // capturas de este móvil (para el historial, editar y el resumen)
@@ -33,6 +37,7 @@ function encolar(item) {
   item.id = item.id || nuevoId();
   item.ts = item.ts || Date.now();          // HORA DEL MÓVIL en el momento de pulsar
   item.desfase = desfaseActual();
+  item.movil = MOVIL;
   cola.push(item);
   guardarTodo();
   pintarEstado();

@@ -1,7 +1,7 @@
 // ================= FASPYC CAPTURAS · sw.js =================
 // Guarda la app en el móvil para que se abra y funcione SIN COBERTURA.
 // Si se cambia algún archivo de la app, subir el número de VERSION para que los móviles se actualicen.
-var VERSION = 'faspyc-capturas-v4';
+var VERSION = 'faspyc-capturas-v5';
 var ARCHIVOS = [
   './',
   './index.html',

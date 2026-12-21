@@ -61,6 +61,7 @@
   #resLista div { border-bottom: 1px solid #dddddd; padding: 5px 0; font-size: 15px; }
   #escaner { display: none; position: fixed; inset: 0; background: #000000; z-index: 50; padding: 12px; box-sizing: border-box; }
   #escaner video { width: 100%; max-height: 70vh; border-radius: 10px; background: #222222; }
+  .lgSel { width: 100%; box-sizing: border-box; font-size: 17px; padding: 9px 8px; border: 2px solid #888888; border-radius: 10px; background: #ffffff; }
   #escMsg { color: #ffffff; text-align: center; font-size: 16px; margin-top: 10px; white-space: pre-line; }
 </style>
 </head>
@@ -147,6 +148,66 @@ Si hay algún error, corríjalo o avise al responsable de la competición.</div>
     <button id="bResTerminar" class="rojo">TERMINAR</button>
   </div>
 
+  <!-- 7 · LAGO: CÓDIGO DEL JUEZ -->
+  <div id="pLagoCod" class="pant">
+    <div id="lcTit" style="background:#0e5c47;color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:bold;font-size:18px"></div>
+    <label>CÓDIGO DE ACCESO DEL JUEZ</label>
+    <input id="lcCod" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px;text-align:center">
+    <div class="gris" style="margin-top:4px">Solo el juez que controla el tramo de este deportista.</div>
+    <button id="lcEntrar" class="azul2" style="padding:18px 4px;font-size:18px">ENTRAR</button>
+    <div id="lcMsg" class="msg rosa"></div>
+    <button id="lcVolver" class="blanco">VOLVER</button>
+  </div>
+
+  <!-- 8 · LAGO: REGISTRO DEL JUEZ -->
+  <div id="pLago" class="pant">
+    <div id="lgJuez" class="gris" style="font-weight:bold"></div>
+    <div class="fila" style="align-items:center">
+      <div class="col"><select id="lgManga" class="lgSel" style="border-color:#3d85c6;font-weight:bold"></select></div>
+      <div class="col gris" id="lgAb" style="text-align:center"></div>
+    </div>
+    <label>DEPORTISTA</label>
+    <select id="lgDep" class="lgSel"></select>
+    <div id="lgCab" style="background:#000;color:#ffff00;border-radius:10px;padding:10px;margin-top:8px;font-weight:bold;font-size:17px;line-height:1.35"></div>
+    <div id="lgConf" class="caja"><div id="lgConfTxt" class="t"></div>
+      <button id="lgSi" style="background:#38761d">SÍ, REGISTRAR</button>
+      <button id="lgNo" class="rojo">NO</button></div>
+    <div id="lgMsg" class="msg"></div>
+    <div id="lgCont">
+      <label>MEDIDA</label>
+      <select id="lgMed" class="lgSel"></select>
+      <div style="display:flex;align-items:center;justify-content:center;gap:18px;margin-top:10px">
+        <button id="lgMenos" style="width:72px;height:72px;margin:0;font-size:40px;padding:0;background:#990000">−</button>
+        <span id="lgN" style="font-size:46px;font-weight:bold;min-width:70px;text-align:center">0</span>
+        <button id="lgMas" style="width:72px;height:72px;margin:0;font-size:40px;padding:0;background:#38761d">+</button>
+      </div>
+      <div class="fila" style="align-items:flex-end">
+        <div class="col"><label>O ESCRIBA EL TOTAL</label><input id="lgTot" inputmode="numeric" maxlength="3" autocomplete="off" style="text-align:center"></div>
+        <div class="col"><button id="lgPonTot" class="bAzul">PONER TOTAL</button></div>
+      </div>
+    </div>
+    <div id="lgRes" class="card"></div>
+    <div id="lgMM">
+      <button id="lgBMM" class="azul"></button>
+      <div id="lgMMcaja" class="caja"><div class="t">Medida en cm (por ejemplo 32,4)</div>
+        <input id="lgMMv" inputmode="decimal" maxlength="5" autocomplete="off" style="text-align:center">
+        <button id="lgMMsi" style="background:#38761d">GUARDAR</button>
+        <button id="lgMMno" class="blanco">CANCELAR</button></div>
+    </div>
+    <div id="lgCupo" class="card" style="border:2px solid #e8613c;background:#fff4ef">
+      <b>HORA DEL CUPO</b><span class="gris">Solo si completa el cupo y no se registró al momento.</span>
+      <div class="fila"><div class="col"><input id="lgCupoH" inputmode="numeric" maxlength="5" placeholder="10:40" autocomplete="off" style="text-align:center"></div>
+        <div class="col"><button id="lgCupoOk" class="bNaranja">GUARDAR HORA</button></div></div>
+    </div>
+    <button id="lgP" style="background:#8b1e1e">P · CAPTURA PERDIDA</button>
+    <button id="lgEditar" class="bAzul">✎ VER / BORRAR CAPTURAS</button>
+    <div id="lgEd" class="card" style="display:none"><div id="lgEdLista"></div></div>
+    <label>INCIDENCIA</label>
+    <textarea id="lgIncT" maxlength="1500" style="min-height:70px" placeholder="Escriba aquí la incidencia…"></textarea>
+    <button id="lgInc" class="bNaranja">✍ ENVIAR INCIDENCIA AL DIRECTOR</button>
+    <button id="lgSalir" class="rojo">SALIR</button>
+  </div>
+
   <!-- ESCÁNER DE QR -->
   <div id="escaner">
     <video id="vid" playsinline muted></video>
@@ -159,5 +220,6 @@ Si hay algún error, corríjalo o avise al responsable de la competición.</div>
   <script src="datos.js"></script>
   <script src="qr.js"></script>
   <script src="pantalla.js"></script>
+  <script src="lago.js"></script>
 </body>
 </html>

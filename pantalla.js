@@ -41,6 +41,7 @@ function empezarSesion(p) {
 el('bEscMia').addEventListener('click', function () {
   mostrar('mInicio', 'rosa', '');
   escanearQR(function (txt) {
+    if (typeof lgActivo === 'function' && lgActivo() && lagoEntrada(lagoDorsalDeQR(txt))) return;   // lago con jueces (lago.js)
     var p = leerPlica(txt);
     if (!p) { mostrar('mInicio', 'rosa', 'Ese QR no es una plica válida. Pruebe otra vez o escriba los datos a mano.'); return; }
     empezarSesion(p);
@@ -51,6 +52,7 @@ el('bEscMia').addEventListener('click', function () {
 });
 el('bManual').addEventListener('click', function () {
   var d = el('iDor').value, k = el('iCod').value, b = this;
+  if (d && typeof lgActivo === 'function' && lgActivo() && lagoEntrada(d)) return;   // lago con jueces (lago.js)
   if (!d) return mostrar('mInicio', 'rosa', 'Escriba SU DORSAL.');
   if (!/^\d{4}$/.test(k)) return mostrar('mInicio', 'rosa', 'Escriba el CÓDIGO DE SU PLICA (4 cifras).');
   if (!hayPlicas()) {

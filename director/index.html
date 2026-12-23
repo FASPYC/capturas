@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3f6db0">
+<link rel="manifest" href="manifest.json">
+<title>Menú del director</title>
+<!-- FASPYC · MENÚ DEL DIRECTOR (río y lago) · copia del menú de Telegram de SALMONIDOSBOT que funciona SIN COBERTURA.
+     Las órdenes se guardan en el móvil y se envían solas al volver la señal (DirectorApp.gs de SALMONIDOSBOT). -->
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; padding: 14px 12px 30px; background: #f2f4f8; color: #111; }
+  h1 { font-size: 24px; margin: 4px 0 2px; }
+  #sub { font-size: 15px; font-weight: bold; color: #666; margin-bottom: 18px; }
+  .sec { border: 3px solid #3f6db0; border-radius: 14px; background: #fff; margin-bottom: 16px; overflow: hidden; }
+  .sec h2 { margin: 0; background: #3f6db0; color: #fff; font-size: 15px; letter-spacing: 1px; padding: 10px 14px; }
+  .sec.pend { border-color: #b26b00; }
+  .sec.pend h2 { background: #b26b00; }
+  .sec.mal { border-color: #c0392b; }
+  .sec.mal h2 { background: #c0392b; }
+  .fila { display: flex; align-items: center; justify-content: space-between; padding: 15px 14px; font-size: 18px; font-weight: bold; border-top: 1px solid #ddd; cursor: pointer; }
+  .fila.bloqueada { opacity: 0.42; cursor: not-allowed; background: #f7f8fa; }
+  .sec h2 + .fila, .sec h2 + .ord { border-top: 0; }
+  .caja { flex: none; width: 30px; height: 30px; border: 3px solid #3f6db0; border-radius: 7px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px; }
+  .caja.on { background: #43923f; border-color: #43923f; }
+  .caja.pte { border-color: #e8a33d; }
+  .caja.on.pte { background: #e8a33d; }
+  .flecha { flex: none; color: #3f6db0; font-size: 26px; padding-right: 6px; }
+  .ord { display: flex; justify-content: space-between; gap: 10px; padding: 11px 14px; font-size: 15px; font-weight: bold; border-top: 1px solid #ddd; }
+  .ord .e { flex: none; color: #b26b00; }
+  .ord .e.no { color: #c0392b; }
+  .pie { font-size: 13px; color: #666; margin-top: 6px; }
+  #red { margin-bottom: 10px; padding: 9px 12px; border-radius: 10px; font-weight: bold; font-size: 14px; }
+  #red.sin { background: #f4cccc; color: #7a0000; }
+  #red.con { background: #e3e8f0; color: #444; font-weight: normal; font-size: 13px; padding: 6px 12px; }
+  #aviso { display: none; position: sticky; top: 0; z-index: 9; margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; font-weight: bold; font-size: 15px; white-space: pre-line; }
+  .ok { background: #d9ead3; color: #1e4620; }
+  .error { background: #f4cccc; color: #7a0000; }
+  .info { background: #fff2cc; color: #444; }
+  #capa { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 20; align-items: flex-end; }
+  #panel { background: #fff; width: 100%; border-radius: 16px 16px 0 0; padding: 16px 14px 26px; box-sizing: border-box; max-height: 80vh; overflow: auto; }
+  #panel h3 { margin: 0 0 12px; font-size: 18px; }
+  button.b { display: block; width: 100%; margin-top: 8px; padding: 14px; font-size: 17px; font-weight: bold; border: 0; border-radius: 10px; background: #3f6db0; color: #fff; }
+  button.b.no { background: #999; }
+  button.b.rojo { background: #c0392b; }
+  input.n { width: 100%; box-sizing: border-box; font-size: 24px; padding: 8px 10px; border: 2px solid #888; border-radius: 10px; }
+  .lb { font-weight: bold; margin: 10px 0 4px; }
+  .nom { display: none; margin-top: 6px; padding: 8px 10px; border-radius: 8px; font-weight: bold; background: #d9ead3; color: #1e4620; }
+  .nom.mal { background: #f4cccc; color: #7a0000; }
+  .msgp { margin-top: 8px; font-weight: bold; color: #7a0000; }
+  .sanc { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #ddd; padding: 10px 2px; font-size: 15px; }
+  .sanc b { display: block; }
+  button.x { flex: none; margin: 0; padding: 8px 12px; font-size: 14px; font-weight: bold; border: 0; border-radius: 10px; background: #c0392b; color: #fff; }
+  #salir { display: inline-block; margin-top: 18px; font-size: 13px; color: #3f6db0; text-decoration: underline; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div id="aviso"></div>
+  <div id="red" style="display:none"></div>
+  <h1 id="titulo">MENÚ DEL DIRECTOR</h1>
+  <div id="sub"></div>
+  <div id="contenido">Cargando…</div>
+  <div class="pie" id="pie" style="display:none">Toque una línea para activarla o desactivarla. Casilla verde = hecho en el sistema · naranja = pendiente de enviar (sin cobertura). Lo que se cambie a mano en la hoja manda.</div>
+  <span id="salir" style="display:none" onclick="salir()">Salir y olvidar la clave en este móvil</span>
+
+  <div id="capa"><div id="panel"></div></div>
+
+<script>
+  // SALMONIDOSBOT (hoja SALMONIDOS MANGAS) · misma dirección que el bot de Telegram
+  var SERVIDOR = 'https://script.google.com/macros/s/AKfycbwvRsyi7IJzmGocufOx_5t-sMTfcEsFTU-O8pk1W3MFRcYYJnsbfQHlWcgq093H6sjC9g/exec';
+
+  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  var CLAVE = lsGet('dir_clave', '');
+  var E = lsGet('dir_estado', null);           // lo último descargado con cobertura (con las órdenes pendientes ya puestas)
+  var CUANDO = lsGet('dir_cuando', 0);         // hora de esa descarga
+  var COLA = lsGet('dir_cola', []);            // órdenes sin enviar, en el orden en que se dieron
+  var NOAP = lsGet('dir_noap', []);            // órdenes que la hoja no aplicó (se cambió después)
+  var hayRed = true, enviando = false, reintento = null, ocupado = false;
+
+  function el(i) { return document.getElementById(i); }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function hhmm(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+
+  function avisar(tipo, t) {
+    var a = el('aviso');
+    a.className = tipo; a.textContent = t; a.style.display = t ? 'block' : 'none';
+    clearTimeout(avisar.t);
+    if (t && tipo !== 'error') avisar.t = setTimeout(function () { a.style.display = 'none'; }, 5000);
+  }
+
+  // ---------- Hablar con la hoja ----------
+  function llamar(cuerpo, fin) {
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
+    cuerpo.director = true; cuerpo.clave = CLAVE;
+    fetch(SERVIDOR, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(cuerpo), signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { clearTimeout(t); fin(r); })
+      .catch(function () { clearTimeout(t); fin(null); });
+  }
+
+  function nuevoEstado(est) {
+    E = est; CUANDO = Date.now();
+    COLA.forEach(function (o) { aplicarLocal(o); });   // las que aún no se enviaron siguen viéndose
+    lsSet('dir_estado', E); lsSet('dir_cuando', CUANDO);
+  }
+
+  function refrescar() {
+    if (!CLAVE) return;
+    if (COLA.length) return enviar();
+    llamar({ op: 'estado' }, function (r) {
+      if (!r) { hayRed = false; pintar(); return; }
+      hayRed = true;
+      if (r.clave === false) { avisar('error', r.texto); return; }
+      if (r.ok && r.estado) { nuevoEstado(r.estado); if (!ocupado) pintar(); }
+    });
+  }
+
+  function enviar() {
+    if (enviando || !COLA.length || !CLAVE) return;
+    enviando = true; pintarRed();
+    var lote = COLA.slice(0, 20);
+    llamar({ op: 'ordenes', ordenes: lote }, function (r) {
+      enviando = false;
+      if (!r || !r.ok || !r.resultados) {
+        if (r && r.clave === false) avisar('error', r.texto);
+        hayRed = !!r; pintar();
+        clearTimeout(reintento); reintento = setTimeout(enviar, 20000);
+        return;
+      }
+      hayRed = true;
+      var hechas = {}, textos = [];
+      r.resultados.forEach(function (x) {
+        if (x.reintentar) return;
+        hechas[x.id] = true;
+        var o = lote.filter(function (y) { return y.id === x.id; })[0];
+        if (!x.aplicada) NOAP.push({ cuando: o ? o.cuando : Date.now(), texto: (o ? o.texto : 'Orden') + ' · ' + x.texto });
+        textos.push((x.aplicada ? '✔ ' : '✖ ') + x.texto);
+      });
+      COLA = COLA.filter(function (o) { return !hechas[o.id]; });
+      NOAP = NOAP.slice(-15);
+      lsSet('dir_cola', COLA); lsSet('dir_noap', NOAP);
+      if (r.estado) nuevoEstado(r.estado);
+      var mal = r.resultados.some(function (x) { return !x.aplicada && !x.reintentar; });
+      if (textos.length) avisar(mal ? 'error' : 'ok', textos.join('\n'));
+      pintar();
+      if (COLA.length) { clearTimeout(reintento); reintento = setTimeout(enviar, 3000); }
+    });
+  }
+
+  // ---------- Órdenes: se ven al momento y se envían cuando hay cobertura ----------
+  function orden(o) {
+    o.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    o.cuando = Date.now();
+    COLA.push(o); lsSet('dir_cola', COLA);
+    aplicarLocal(o); lsSet('dir_estado', E);
+    pintar();
+    if (navigator.onLine === false || !hayRed) { hayRed = false; pintar(); avisar('info', 'Sin cobertura: orden guardada. Se enviará sola al volver la señal.'); }
+    else avisar('info', 'Enviando…');
+    enviar();
+  }
+
+  // Qué casilla toca cada opción (para que lo cambiado a mano en la hoja mande)
+  function campoDe(accion, valor) {
+    switch (accion) {
+      case 'web': return 'webAbierta';
+      case 'capturas': return 'capturasWeb';
+      case 'tramos': return 'tramosWeb';
+      case 'apagon': return 'apagon';
+      case 'finalizado': return 'finalizado';
+      case 'sorteo': return 'sorteo:' + valor;
+      case 'sorteolago': return 'ultSorteo';
+      case 'abrir': case 'abrirlago': case 'cerrar': return 'botAbierto';
+      case 'encurso': return 'enCurso';
+    }
+    return '';
+  }
+  function valorDe(campo) {
+    if (/^sorteo:\d+$/.test(campo)) return E.sorteos.indexOf(Number(campo.split(':')[1])) >= 0;
+    if (campo === 'ultSorteo') return E.sorteos.length ? E.sorteos[0] : 0;
+    return E[campo];
+  }
+  var TEXTOS = {
+    web: function (v) { return v ? 'Web abierta' : 'Web cerrada'; },
+    capturas: function (v) { return 'Capturas en la web: ' + (v ? 'SÍ' : 'NO'); },
+    tramos: function (v) { return 'Tramos en la web: ' + (v ? 'SÍ' : 'NO'); },
+    apagon: function (v) { return 'Apagón: ' + (v ? 'SÍ' : 'NO'); },
+    finalizado: function (v) { return v ? 'Campeonato finalizado' : 'Campeonato reactivado'; },
+    sorteo: function (v) { return 'Sorteo fase ' + v + (E.sorteos.indexOf(v) >= 0 ? ': ocultar' : ': publicar'); },
+    sorteolago: function (v) { return v ? 'Sorteos hasta la manga ' + v : 'Sorteos ocultos'; },
+    abrir: function () { return 'Abrir el bot'; },
+    abrirlago: function (v) { return 'Abrir el bot · mangas ' + v.desde + ' a ' + v.hasta; },
+    cerrar: function () { return 'Cerrar el bot'; },
+    encurso: function (v) { return (E.lago ? 'Manga ' : 'Fase ') + v + ' en curso'; }
+  };
+  function accion(nombre, valor) {
+    var campo = campoDe(nombre, valor);
+    orden({ tipo: 'accion', accion: nombre, valor: valor, campo: campo, antes: valorDe(campo), texto: TEXTOS[nombre](valor) });
+  }
+
+  function aplicarLocal(o) {
+    if (!E) return;
+    if (o.tipo === 'sancion') {
+      var d = o.datos;
+      E.sanciones.push({ pendiente: o.id, tipo: d.tipo, dorsal: Number(d.dorsal), nombre: nombreDe(d.dorsal), manga: Number(d.manga) || '',
+                         fase: d.tipo === 'PEN' ? (E.lago ? Number(d.manga) : Math.ceil(Number(d.manga) / 2)) : Number(d.fase), puntos: Number(d.puntos) || 0 });
+      return;
+    }
+    if (o.tipo === 'borrar') {
+      E.sanciones = E.sanciones.filter(function (s) { return !(s.fila === o.datos.fila && s.dorsal === o.datos.dorsal && s.tipo === o.datos.tipo); });
+      return;
+    }
+    var v = o.valor;
+    switch (o.accion) {
+      case 'web': E.webAbierta = !!v; break;
+      case 'capturas': E.capturasWeb = !!v; break;
+      case 'tramos': E.tramosWeb = !!v; break;
+      case 'apagon': E.apagon = !!v; break;
+      case 'finalizado': E.finalizado = !!v; if (v) { E.botAbierto = false; E.enCurso = 0; E.mangasAbiertas = null; } break;
+      case 'sorteo':
+        if (E.sorteos.indexOf(v) >= 0) E.sorteos = E.sorteos.filter(function (x) { return x !== v; });
+        else { E.sorteos.push(v); E.sorteos.sort(function (a, b) { return a - b; }); }
+        break;
+      case 'sorteolago': E.sorteos = v ? [v] : []; break;
+      case 'abrir': E.botAbierto = true; break;
+      case 'abrirlago': E.botAbierto = true; E.mangasAbiertas = { desde: v.desde, hasta: v.hasta }; break;
+      case 'cerrar': E.botAbierto = false; E.enCurso = 0; E.mangasAbiertas = null; break;
+      case 'encurso': E.enCurso = Number(v); break;
+    }
+  }
+  function pendiente(campo) { return COLA.some(function (o) { return o.campo === campo; }); }
+
+  // ---------- Pintar el menú (igual que el de Telegram) ----------
+  var ACC = [];
+  function fila(texto, on, fn, bloqueada, campo) {
+    ACC.push(bloqueada ? null : fn);
+    var pte = campo && pendiente(campo);
+    return '<div class="fila' + (bloqueada ? ' bloqueada' : '') + '" onclick="pulsar(' + (ACC.length - 1) + ')"><span>' + esc(texto) + '</span>' +
+           '<span class="caja' + (on ? ' on' : '') + (pte ? ' pte' : '') + '">' + (on ? '&#10003;' : '') + '</span></div>';
+  }
+  function filaFlecha(texto, fn, bloqueada) {
+    ACC.push(bloqueada ? null : fn);
+    return '<div class="fila' + (bloqueada ? ' bloqueada' : '') + '" onclick="pulsar(' + (ACC.length - 1) + ')"><span>' + esc(texto) + '</span><span class="flecha">&rsaquo;</span></div>';
+  }
+  function seccion(titulo, filas, clase) { return '<div class="sec' + (clase ? ' ' + clase : '') + '"><h2>' + esc(titulo) + '</h2>' + filas + '</div>'; }
+  function pulsar(i) { if (!ocupado && ACC[i]) ACC[i](); }
+
+  function panel(html) { el('panel').innerHTML = html; el('capa').style.display = 'flex'; }
+  function cerrarPanel() { el('capa').style.display = 'none'; }
+  el('capa').addEventListener('click', function (ev) { if (ev.target.id === 'capa') cerrarPanel(); });
+
+  function confirmar(pregunta, textoSi, fn, rojo) {
+    window._si = function () { cerrarPanel(); fn(); };
+    panel('<h3>' + esc(pregunta) + '</h3><button class="b' + (rojo ? ' rojo' : '') + '" onclick="_si()">' + esc(textoSi) +
+          '</button><button class="b no" onclick="cerrarPanel()">CANCELAR</button>');
+  }
+  function elegirNumero(pregunta, max, fn) {
+    window._ok = function () {
+      var n = parseInt(el('num').value, 10);
+      if (!(n >= 0 && n <= max)) { el('num').style.borderColor = '#c0392b'; return; }
+      cerrarPanel(); fn(n);
+    };
+    panel('<h3>' + esc(pregunta) + '</h3><input class="n" id="num" type="number" inputmode="numeric" min="0" max="' + max + '">' +
+          '<button class="b" onclick="_ok()">ACEPTAR</button><button class="b no" onclick="cerrarPanel()">CANCELAR</button>');
+    setTimeout(function () { el('num').focus(); }, 100);
+  }
+
+  function pintarRed() {
+    var r = el('red');
+    if (!E) { r.style.display = 'none'; return; }
+    r.style.display = 'block';
+    if (!hayRed) { r.className = 'sin'; r.innerHTML = 'SIN COBERTURA · datos de las ' + hhmm(CUANDO) + '<br><span style="font-weight:normal">Las órdenes se envían solas al volver la señal</span>'; }
+    else { r.className = 'con'; r.textContent = (enviando ? 'Enviando órdenes… · ' : '') + 'Datos de las ' + hhmm(CUANDO); }
+  }
+
+  function pintar() {
+    pintarRed();
+    if (!E) return;
+    ACC = [];
+    var h = '';
+    var pal = E.lago ? 'manga' : 'fase';
+    var botOn = !!E.botAbierto;
+    el('sub').textContent = E.campeonato || '';
+    el('pie').style.display = 'block'; el('salir').style.display = 'inline-block';
+
+    if (COLA.length) {
+      var p = '';
+      COLA.forEach(function (o) { p += '<div class="ord"><span>' + hhmm(o.cuando) + ' · ' + esc(o.texto) + '</span><span class="e">pendiente</span></div>'; });
+      h += seccion('ÓRDENES PENDIENTES (' + COLA.length + ')', p, 'pend');
+    }
+    if (NOAP.length) {
+      var q = '';
+      NOAP.forEach(function (o) { q += '<div class="ord"><span>' + hhmm(o.cuando) + ' · ' + esc(o.texto) + '</span></div>'; });
+      ACC.push(function () { NOAP = []; lsSet('dir_noap', NOAP); pintar(); });
+      q += '<div class="fila" onclick="pulsar(' + (ACC.length - 1) + ')"><span>Entendido, quitar aviso</span><span class="flecha">&rsaquo;</span></div>';
+      h += seccion('ÓRDENES NO APLICADAS', q, 'mal');
+    }
+
+    var s = '';
+    if (E.lago) {
+      var ult = E.sorteos.length ? E.sorteos[0] : 0;
+      s += filaFlecha(ult ? 'Sorteos publicados hasta la manga ' + ult : 'Sorteos sin publicar', function () {
+        elegirNumero('¿Hasta qué manga publica el sorteo? (0 = ninguno)', E.nMangas, function (n) { accion('sorteolago', n); });
+      });
+    } else {
+      for (var n = 1; n <= E.nFases; n++) (function (n) {
+        s += fila('Sorteo Fase ' + n + ' publicado', E.sorteos.indexOf(n) >= 0, function () { accion('sorteo', n); }, false, 'sorteo:' + n);
+      })(n);
+    }
+    h += seccion('SORTEOS', s);
+
+    var w = fila('Web abierta', E.webAbierta, function () { accion('web', !E.webAbierta); }, false, 'webAbierta');
+    var abL = E.lago ? E.mangasAbiertas : null;
+    w += fila(abL && botOn ? 'Bot abierto · mangas ' + abL.desde + ' a ' + abL.hasta : 'Bot abierto', botOn, function () {
+      if (botOn) {
+        confirmar('¿Cerrar el bot?' + (abL ? ' Las mangas ' + abL.desde + ' a ' + abL.hasta + ' se ordenarán por dorsal y quedarán cerradas.' : ' El campeonato quedará en pausa.'),
+                  'SÍ, CERRAR EL BOT', function () { accion('cerrar'); }, true);
+      } else if (E.lago) {
+        elegirMangasLago();
+      } else {
+        accion('abrir');
+      }
+    }, false, 'botAbierto');
+    if (E.lago) {
+      w += filaFlecha(E.enCurso ? 'Manga ' + E.enCurso + ' en curso' : 'Ninguna manga en curso', function () {
+        elegirNumero('¿Qué manga está en curso?', E.nMangas, function (n) { if (n > 0) accion('encurso', n); });
+      }, !botOn);
+    } else {
+      for (var f = 1; f <= E.nFases; f++) (function (f) {
+        w += fila('Fase ' + f + ' en curso', botOn && E.enCurso === f, function () {
+          if (E.enCurso !== f) accion('encurso', f);
+        }, !botOn, E.enCurso === f ? 'enCurso' : '');
+      })(f);
+    }
+    h += seccion('WEB Y BOT', w);
+
+    var c = fila('Capturas en la web', E.capturasWeb, function () { accion('capturas', !E.capturasWeb); }, false, 'capturasWeb');
+    c += fila('Tramos en la web', E.tramosWeb, function () { accion('tramos', !E.tramosWeb); }, false, 'tramosWeb');
+    c += fila('Apagón', E.apagon, function () { accion('apagon', !E.apagon); }, false, 'apagon');
+    c += fila('Campeonato finalizado', E.finalizado, function () {
+      if (E.finalizado) accion('finalizado', false);
+      else confirmar('¿Dar el campeonato por finalizado? La web mostrará el podio.', 'SÍ, FINALIZAR', function () { accion('finalizado', true); }, true);
+    }, false, 'finalizado');
+    h += seccion('CLASIFICACIÓN', c);
+
+    var sa = filaFlecha('Penalización', function () { abrirSancion('PEN'); });
+    sa += filaFlecha('DC (descalificado)', function () { abrirSancion('DC'); });
+    sa += filaFlecha('Ver sanciones puestas (' + E.sanciones.length + ')', verSanciones);
+    h += seccion('SANCIONES', sa);
+
+    var m = filaFlecha('Abrir app de capturas', function () { location.href = '../'; });
+    h += seccion('MI ' + pal.toUpperCase() + ' COMO CONTROL', m);
+
+    el('contenido').innerHTML = h;
+  }
+
+  // ---------- LAGO: abrir el bot con un bloque de mangas ----------
+  function elegirMangasLago() {
+    var p = E.propuestaLago || { desde: 1, hasta: Math.min(6, E.nMangas), grabadas: [] };
+    function opts(sel) {
+      var o = '';
+      for (var i = 1; i <= E.nMangas; i++) o += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + i + '</option>';
+      return o;
+    }
+    window._abrirLago = function () {
+      var a = parseInt(el('lgDesde').value, 10), b = parseInt(el('lgHasta').value, 10);
+      if (!(b >= a)) { el('lgMsg').textContent = 'La primera manga no puede ser mayor que la última.'; return; }
+      cerrarPanel(); accion('abrirlago', { desde: a, hasta: b });
+    };
+    window._cambiaLago = function () {
+      el('lgBtn').textContent = 'ABRIR BOT · MANGAS ' + el('lgDesde').value + ' A ' + el('lgHasta').value;
+      el('lgMsg').textContent = '';
+    };
+    var sel = 'style="font-size:22px;padding:6px 8px;border:2px solid #888;border-radius:10px"';
+    panel('<h3>MANGAS QUE SE ABREN</h3>' +
+      '<div style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:bold">de la manga <select id="lgDesde" ' + sel + ' onchange="_cambiaLago()">' + opts(p.desde) + '</select>' +
+      ' a la <select id="lgHasta" ' + sel + ' onchange="_cambiaLago()">' + opts(p.hasta) + '</select></div>' +
+      '<div style="font-size:13px;color:#666;margin-top:8px">Propone sola las siguientes a las ya cerradas. Puede cambiarlas.</div>' +
+      '<div id="lgMsg" class="msgp"></div>' +
+      '<button class="b" id="lgBtn" onclick="_abrirLago()">ABRIR BOT · MANGAS ' + p.desde + ' A ' + p.hasta + '</button>' +
+      '<button class="b no" onclick="cerrarPanel()">CANCELAR</button>' +
+      '<div style="font-size:13px;color:#666;margin-top:10px">Mangas ya cerradas: ' + (p.grabadas && p.grabadas.length ? p.grabadas.join(' · ') : 'ninguna') + '</div>');
+  }
+
+  // ---------- SANCIONES: penalización y DC (los nombres van guardados en el móvil) ----------
+  var NOMBRE_OK = 0;
+  function nombreDe(dorsal) {
+    var d = Number(dorsal), x = (E.deportistas || []).filter(function (r) { return r[0] === d; })[0];
+    return x ? (x[1] || 'Dorsal ' + d) : '';
+  }
+  function buscarDorsal() {
+    NOMBRE_OK = 0;
+    var v = el('sDorsal').value.trim(), n = el('sNom');
+    if (!v) { n.style.display = 'none'; return; }
+    n.style.display = 'block';
+    var nom = /^\d+$/.test(v) ? nombreDe(v) : '';
+    if (nom) { NOMBRE_OK = Number(v); n.className = 'nom'; n.textContent = Number(v) + ' · ' + nom; }
+    else { n.className = 'nom mal'; n.textContent = 'Dorsal no encontrado'; }
+  }
+  function abrirSancion(tipo) {
+    var pen = tipo === 'PEN', pal = E.lago ? 'Manga' : 'Fase';
+    NOMBRE_OK = 0;
+    panel('<h3>' + (pen ? 'PENALIZACIÓN' : 'DC (DESCALIFICADO)') + '</h3>' +
+      '<div class="lb">Dorsal</div><input class="n" id="sDorsal" type="number" inputmode="numeric" oninput="buscarDorsal()"><div id="sNom" class="nom"></div>' +
+      (pen ? '<div class="lb">Manga</div><input class="n" id="sManga" type="number" inputmode="numeric" min="1" max="' + E.nMangas + '">' +
+             '<div class="lb">Puntos a restar</div><input class="n" id="sPuntos" type="number" inputmode="decimal" min="1">'
+           : '<div class="lb">' + pal + '</div><input class="n" id="sFase" type="number" inputmode="numeric" min="1" max="' + (E.lago ? E.nMangas : E.nFases) + '">') +
+      '<div id="sMsg" class="msgp"></div>' +
+      '<button class="b' + (pen ? '' : ' rojo') + '" onclick="guardarSancion(\'' + tipo + '\')">' + (pen ? 'GUARDAR PENALIZACIÓN' : 'GUARDAR DC') + '</button>' +
+      '<button class="b no" onclick="cerrarPanel()">CANCELAR</button>');
+    setTimeout(function () { el('sDorsal').focus(); }, 100);
+  }
+  function guardarSancion(tipo) {
+    var msg = el('sMsg'), d = { tipo: tipo, dorsal: el('sDorsal').value.trim() };
+    if (!NOMBRE_OK || String(NOMBRE_OK) !== String(Number(d.dorsal))) { msg.textContent = 'Escriba un dorsal válido y espere a ver su nombre.'; return; }
+    var t;
+    if (tipo === 'PEN') {
+      d.manga = el('sManga').value.trim(); d.puntos = el('sPuntos').value.trim();
+      if (!(parseInt(d.manga, 10) >= 1 && parseInt(d.manga, 10) <= E.nMangas)) { msg.textContent = 'La manga tiene que ser de 1 a ' + E.nMangas + '.'; return; }
+      if (!(Number(d.puntos.replace(',', '.')) > 0)) { msg.textContent = 'Escriba los puntos a restar.'; return; }
+      t = 'Penalización ' + d.dorsal + ' · −' + d.puntos + ' pts · manga ' + d.manga;
+    } else {
+      d.fase = el('sFase').value.trim();
+      var mx = E.lago ? E.nMangas : E.nFases;
+      if (!(parseInt(d.fase, 10) >= 1 && parseInt(d.fase, 10) <= mx)) { msg.textContent = 'Tiene que ser de 1 a ' + mx + '.'; return; }
+      if (E.sanciones.some(function (s) { return s.tipo === 'DC' && s.dorsal === Number(d.dorsal) && s.fase === Number(d.fase); })) {
+        msg.textContent = 'El dorsal ' + d.dorsal + ' ya tiene DC en ' + (E.lago ? 'la manga ' : 'la fase ') + d.fase + '.'; return;
+      }
+      t = 'DC ' + d.dorsal + ' · ' + (E.lago ? 'manga ' : 'fase ') + d.fase;
+    }
+    cerrarPanel();
+    orden({ tipo: 'sancion', datos: d, texto: t });
+  }
+  function verSanciones() {
+    var h = '<h3>SANCIONES PUESTAS</h3>';
+    if (!E.sanciones.length) h += '<div style="padding:10px 2px">No hay ninguna sanción.</div>';
+    E.sanciones.forEach(function (s, i) {
+      var t = s.tipo === 'PEN' ? 'PENALIZACIÓN −' + s.puntos + ' pts' : 'DC';
+      var det = s.dorsal + ' · ' + s.nombre + (s.tipo === 'PEN' ? ' · Manga ' + s.manga + (E.lago ? '' : ' (Fase ' + s.fase + ')') : ' · ' + (E.lago ? 'Manga ' : 'Fase ') + s.fase);
+      h += '<div class="sanc"><span><b>' + esc(t) + '</b>' + esc(det) + '</span>' +
+           (s.pendiente ? '<span style="flex:none;color:#b26b00;font-weight:bold">pendiente</span>' : '<button class="x" onclick="borrarSancion(' + i + ')">BORRAR</button>') + '</div>';
+    });
+    panel(h + '<button class="b no" onclick="cerrarPanel();pintar()">CERRAR</button>');
+  }
+  function borrarSancion(i) {
+    var s = E.sanciones[i]; if (!s) return;
+    confirmar('¿Borrar ' + (s.tipo === 'PEN' ? 'la penalización' : 'el DC') + ' del dorsal ' + s.dorsal + ' · ' + s.nombre + '?', 'SÍ, BORRAR', function () {
+      orden({ tipo: 'borrar', datos: { fila: s.fila, dorsal: s.dorsal, tipo: s.tipo }, texto: 'Borrar ' + (s.tipo === 'PEN' ? 'penalización' : 'DC') + ' ' + s.dorsal });
+    }, true);
+  }
+
+  // ---------- Entrar con la clave ----------
+  function pedirClave(texto) {
+    el('red').style.display = 'none'; el('pie').style.display = 'none'; el('salir').style.display = 'none';
+    el('sub').textContent = 'Escriba su clave (CONFIGURACION B59). Solo la primera vez y con cobertura.';
+    el('contenido').innerHTML = '<div class="sec"><h2>ENTRAR</h2><div style="padding:14px">' +
+      '<input class="n" id="iClave" type="password" autocomplete="current-password">' +
+      '<div class="msgp" id="cMsg">' + esc(texto || '') + '</div>' +
+      '<button class="b" id="bEntrar" onclick="entrar()">ENTRAR</button></div></div>';
+  }
+  function entrar() {
+    var k = el('iClave').value.trim();
+    if (!k) { el('cMsg').textContent = 'Escriba la clave.'; return; }
+    el('bEntrar').disabled = true; el('cMsg').textContent = 'Comprobando…';
+    CLAVE = k;
+    llamar({ op: 'estado' }, function (r) {
+      el('bEntrar').disabled = false;
+      if (!r) { CLAVE = ''; el('cMsg').textContent = 'Sin cobertura. La primera vez hace falta señal.'; return; }
+      if (!r.ok || !r.estado) { CLAVE = ''; el('cMsg').textContent = r.texto || 'No se pudo entrar.'; return; }
+      lsSet('dir_clave', CLAVE); hayRed = true;
+      nuevoEstado(r.estado); pintar();
+    });
+  }
+  function salir() {
+    confirmar(COLA.length ? 'Tiene ' + COLA.length + ' órdenes sin enviar. Si sale, se perderán. ¿Salir igual?' : '¿Salir y olvidar la clave en este móvil?', 'SÍ, SALIR', function () {
+      ['dir_clave', 'dir_estado', 'dir_cuando', 'dir_cola', 'dir_noap'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+      CLAVE = ''; E = null; COLA = []; NOAP = [];
+      pedirClave('');
+    }, true);
+  }
+
+  // ---------- Arranque ----------
+  if (!CLAVE || !E) pedirClave('');
+  else { hayRed = navigator.onLine !== false; pintar(); refrescar(); }
+  window.addEventListener('online', function () { hayRed = true; pintar(); refrescar(); });
+  window.addEventListener('offline', function () { hayRed = false; pintar(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !ocupado) refrescar(); });
+  setInterval(function () { if (!document.hidden) refrescar(); }, 60000);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>

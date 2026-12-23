@@ -1,7 +1,7 @@
 // ================= FASPYC CAPTURAS · sw.js =================
 // Guarda la app en el móvil para que se abra y funcione SIN COBERTURA.
 // Si se cambia algún archivo de la app, subir el número de VERSION para que los móviles se actualicen.
-var VERSION = 'faspyc-capturas-v5';
+var VERSION = 'faspyc-capturas-v6';
 var ARCHIVOS = [
   './',
   './index.html',
@@ -23,7 +23,7 @@ self.addEventListener('install', function (e) {
 
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k.indexOf('faspyc-director-') !== 0 && k !== VERSION; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 

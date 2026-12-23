@@ -1,0 +1,11 @@
+{
+  "name": "FASPYC Menú del director",
+  "short_name": "Director",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f4f8",
+  "theme_color": "#3f6db0",
+  "lang": "es"
+}

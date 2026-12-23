@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#3f6db0">
 <link rel="manifest" href="manifest.json">
 <title>Menú del director</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <!-- FASPYC · MENÚ DEL DIRECTOR (río y lago) · copia del menú de Telegram de SALMONIDOSBOT que funciona SIN COBERTURA.
      Las órdenes se guardan en el móvil y se envían solas al volver la señal (DirectorApp.gs de SALMONIDOSBOT). -->
 <style>
@@ -51,6 +52,11 @@
   .sanc { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #ddd; padding: 10px 2px; font-size: 15px; }
   .sanc b { display: block; }
   button.x { flex: none; margin: 0; padding: 8px 12px; font-size: 14px; font-weight: bold; border: 0; border-radius: 10px; background: #c0392b; color: #fff; }
+  .pl { text-align: center; }
+  .pl .dat { font-size: 15px; font-weight: bold; margin-bottom: 6px; }
+  .pl .cod { font-size: 30px; font-weight: bold; letter-spacing: 4px; margin: 4px 0 8px; }
+  .pl canvas { width: 240px; height: 240px; image-rendering: pixelated; }
+  .pl .mg { text-align: left; border-top: 1px solid #ddd; padding: 8px 2px; font-size: 15px; }
   #salir { display: inline-block; margin-top: 18px; font-size: 13px; color: #3f6db0; text-decoration: underline; cursor: pointer; }
 </style>
 </head>
@@ -76,7 +82,8 @@
   var E = lsGet('dir_estado', null);           // lo último descargado con cobertura (con las órdenes pendientes ya puestas)
   var CUANDO = lsGet('dir_cuando', 0);         // hora de esa descarga
   var COLA = lsGet('dir_cola', []);            // órdenes sin enviar, en el orden en que se dieron
-  var NOAP = lsGet('dir_noap', []);            // órdenes que la hoja no aplicó (se cambió después)
+  var NOAP = lsGet('dir_noap', []);
+  var PLICAS = lsGet('dir_plicas', { version: '', lista: [] });   // todas las plicas (cifradas) con su código            // órdenes que la hoja no aplicó (se cambió después)
   var hayRed = true, enviando = false, reintento = null, ocupado = false;
 
   function el(i) { return document.getElementById(i); }
@@ -105,6 +112,20 @@
     E = est; CUANDO = Date.now();
     COLA.forEach(function (o) { aplicarLocal(o); });   // las que aún no se enviaron siguen viéndose
     lsSet('dir_estado', E); lsSet('dir_cuando', CUANDO);
+    if (String(E.plicasVersion || '') !== String(PLICAS.version || '')) bajarPlicas();
+  }
+
+  var bajando = false;
+  function bajarPlicas() {
+    if (bajando) return;
+    bajando = true;
+    llamar({ op: 'plicas' }, function (r) {
+      bajando = false;
+      if (!r || !r.ok || !r.plicas) return;
+      PLICAS = { version: r.version || '', lista: r.plicas };
+      lsSet('dir_plicas', PLICAS);
+      if (!ocupado && el('capa').style.display !== 'flex') pintar();
+    });
   }
 
   function refrescar() {
@@ -350,6 +371,8 @@
     sa += filaFlecha('Ver sanciones puestas (' + E.sanciones.length + ')', verSanciones);
     h += seccion('SANCIONES', sa);
 
+    if (!E.lago) h += seccion('PLICAS', filaFlecha('Ver o enviar la plica de un control (' + PLICAS.lista.length + ')', elegirPlica));
+
     var m = filaFlecha('Abrir app de capturas', function () { location.href = '../'; });
     h += seccion('MI ' + pal.toUpperCase() + ' COMO CONTROL', m);
 
@@ -451,6 +474,104 @@
     }, true);
   }
 
+  // ---------- PLICAS: el director abre o envía la plica de cualquier control (sin cobertura) ----------
+  function utf8(t) { return new TextEncoder().encode(t); }
+  function sha(b) { return crypto.subtle.digest('SHA-256', b).then(function (x) { return new Uint8Array(x); }); }
+  function unir(a, b) { var r = new Uint8Array(a.length + b.length); r.set(a, 0); r.set(b, a.length); return r; }
+  function descifrar(x, codigo, sal) {   // mismo cifrado que la app de capturas y PlicasApp.gs
+    var datos = Uint8Array.from(atob(x), function (c) { return c.charCodeAt(0); });
+    var p = Promise.resolve(utf8(codigo + '|' + sal));
+    for (var i = 0; i < 300; i++) p = p.then(sha);
+    return p.then(function (k) {
+      var bl = [];
+      for (var b = 0; b * 32 < datos.length; b++) bl.push(sha(unir(k, utf8(String(b)))));
+      return Promise.all(bl);
+    }).then(function (bl) {
+      var out = new Uint8Array(datos.length);
+      for (var i = 0; i < datos.length; i++) out[i] = datos[i] ^ bl[Math.floor(i / 32)][i % 32];
+      return new TextDecoder().decode(out);
+    });
+  }
+  function elegirPlica() {
+    if (!PLICAS.lista.length) { avisar('error', 'Este móvil todavía no tiene las plicas. Abra la app con cobertura después de imprimir las plicas.'); return; }
+    NOMBRE_OK = 0;
+    window._verPl = function () {
+      var d = Number(el('sDorsal').value), f = Number(el('pFase').value);
+      if (!NOMBRE_OK || NOMBRE_OK !== d) { el('pMsg').textContent = 'Escriba un dorsal válido y espere a ver su nombre.'; return; }
+      var x = PLICAS.lista.filter(function (r) { return r[0] === d && r[1] === f; })[0];
+      if (!x) { el('pMsg').textContent = 'No hay plica del dorsal ' + d + ' en la fase ' + f + '. ¿Se imprimieron las plicas de esa fase?'; return; }
+      el('pMsg').textContent = 'Abriendo…';
+      descifrar(x[3], x[4], x[2]).then(function (txt) { mostrarPlica(txt, JSON.parse(txt)); })
+        .catch(function () { el('pMsg').textContent = 'No se pudo abrir esa plica.'; });
+    };
+    panel('<h3>PLICA DE UN CONTROL</h3>' +
+      '<div class="lb">Dorsal del control</div><input class="n" id="sDorsal" type="number" inputmode="numeric" oninput="buscarDorsal()"><div id="sNom" class="nom"></div>' +
+      '<div class="lb">Fase</div><input class="n" id="pFase" type="number" inputmode="numeric" min="1" max="' + E.nFases + '" value="' + (E.enCurso || 1) + '">' +
+      '<div id="pMsg" class="msgp"></div>' +
+      '<button class="b" onclick="_verPl()">VER PLICA</button><button class="b no" onclick="cerrarPanel()">CANCELAR</button>');
+    setTimeout(function () { el('sDorsal').focus(); }, 100);
+  }
+  function lineasManga(p) {
+    return p.m.map(function (x) {
+      if (x.a === 'P') return 'Manga ' + x.m + ' · PESCA · tramo ' + (x.t || '');
+      var q = (x.p && x.p[0]) || {};
+      return 'Manga ' + x.m + ' · CONTROLA a ' + (q.d || '') + ' ' + (q.n || '') + ' · tramo ' + (q.t || '');
+    });
+  }
+  function dibujarQR(cv, texto, px) {
+    var q = qrcode(0, 'M'); q.addData(texto); q.make();
+    var n = q.getModuleCount(), cel = Math.floor(px / (n + 8)), tam = cel * (n + 8);
+    cv.width = tam; cv.height = tam;
+    var g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, tam, tam); g.fillStyle = '#000';
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect((c + 4) * cel, (r + 4) * cel, cel, cel);
+  }
+  var PL_TXT = '', PL = null;
+  function mostrarPlica(txt, p) {
+    PL_TXT = txt; PL = p;
+    var h = '<h3>PLICA · FASE ' + esc(p.f) + '</h3><div class="pl">' +
+      '<div class="dat">' + esc(p.d) + ' · ' + esc(p.n) + '</div>' +
+      '<div>CÓDIGO</div><div class="cod">' + esc(p.k) + '</div><canvas id="plQR"></canvas></div>';
+    lineasManga(p).forEach(function (t) { h += '<div class="pl"><div class="mg">' + esc(t) + '</div></div>'; });
+    h += '<button class="b" onclick="abrirEnCapturas()">ABRIR EN MI APP DE CAPTURAS</button>' +
+         '<button class="b" onclick="enviarPlica()">ENVIAR PLICA (FOTO)</button>' +
+         '<button class="b no" onclick="cerrarPanel()">CERRAR</button>';
+    panel(h);
+    try { dibujarQR(el('plQR'), txt, 480); } catch (e) {}
+  }
+  function abrirEnCapturas() { location.href = '../#plica=' + encodeURIComponent(PL_TXT); }
+  function imagenPlica() {
+    var p = PL, W = 1000, lin = lineasManga(p), H = 1500 + lin.length * 60;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.textAlign = 'center';
+    g.font = 'bold 44px Arial'; g.fillText('PLICA · FASE ' + p.f, W / 2, 80);
+    g.font = 'bold 36px Arial'; g.fillText(String(p.n || ''), W / 2, 140);
+    g.font = 'bold 30px Arial'; g.fillText('DORSAL', W / 4, 220); g.fillText('CÓDIGO', 3 * W / 4, 220);
+    g.font = 'bold 110px Arial'; g.fillText(String(p.d), W / 4, 330); g.fillText(String(p.k), 3 * W / 4, 330);
+    var q = document.createElement('canvas'); dibujarQR(q, PL_TXT, 760);
+    g.drawImage(q, (W - q.width) / 2, 380);
+    var y = 380 + q.width + 60;
+    g.font = 'bold 30px Arial'; g.textAlign = 'left';
+    lin.forEach(function (t) { g.fillText(t, 60, y); y += 60; });
+    g.font = '28px Arial'; g.textAlign = 'center';
+    g.fillText('Abra faspyc.github.io/capturas y escriba DORSAL y CÓDIGO.', W / 2, y + 30);
+    return cv;
+  }
+  function enviarPlica() {
+    var nombre = 'plica_' + PL.d + '_fase' + PL.f + '.png';
+    imagenPlica().toBlob(function (b) {
+      var f = null;
+      try { f = new File([b], nombre, { type: 'image/png' }); } catch (e) {}
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+        navigator.share({ files: [f], title: 'Plica ' + PL.d + ' · fase ' + PL.f }).catch(function () {});
+      } else {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre;
+        document.body.appendChild(a); a.click(); a.remove();
+      }
+    }, 'image/png');
+  }
+
   // ---------- Entrar con la clave ----------
   function pedirClave(texto) {
     el('red').style.display = 'none'; el('pie').style.display = 'none'; el('salir').style.display = 'none';
@@ -475,8 +596,8 @@
   }
   function salir() {
     confirmar(COLA.length ? 'Tiene ' + COLA.length + ' órdenes sin enviar. Si sale, se perderán. ¿Salir igual?' : '¿Salir y olvidar la clave en este móvil?', 'SÍ, SALIR', function () {
-      ['dir_clave', 'dir_estado', 'dir_cuando', 'dir_cola', 'dir_noap'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
-      CLAVE = ''; E = null; COLA = []; NOAP = [];
+      ['dir_clave', 'dir_estado', 'dir_cuando', 'dir_cola', 'dir_noap', 'dir_plicas'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+      CLAVE = ''; E = null; COLA = []; NOAP = []; PLICAS = { version: '', lista: [] };
       pedirClave('');
     }, true);
   }

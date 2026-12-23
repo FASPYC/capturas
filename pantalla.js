@@ -307,6 +307,12 @@ window.alCambiarDatos = function () {
   if (el('pEdit').style.display === 'block' && !editando) pintarEditor();
 };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+// Plica que abre el director desde su menú (director/): entra en ella como si la hubiera escaneado
+if (/^#plica=/.test(location.hash)) {
+  var plDir = leerPlica(decodeURIComponent(location.hash.slice(7)));
+  try { history.replaceState(null, '', location.pathname); } catch (eH) {}
+  if (plDir) { ses = plDir; ses.id = (plDir.c || '') + '|' + plDir.d + '|' + (plDir.f || '') + '|' + plDir.m.map(function (x) { return x.m; }).join('-'); act = null; guardarSes(); }
+}
 if (ses && act && ses.m[act.i]) pintarReg();
 else if (ses) pintarFase();
 else ver('pInicio');

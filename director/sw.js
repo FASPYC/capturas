@@ -1,8 +1,8 @@
 // ================= FASPYC · MENÚ DEL DIRECTOR · sw.js =================
 // Guarda el menú del director en el móvil para que se abra SIN COBERTURA.
 // Si se cambia algún archivo de esta carpeta, subir el número de VERSION.
-var VERSION = 'faspyc-director-v1';
-var ARCHIVOS = ['./', './index.html', './manifest.json'];
+var VERSION = 'faspyc-director-v2';
+var ARCHIVOS = ['./', './index.html', './manifest.json', 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
@@ -23,7 +23,7 @@ self.addEventListener('fetch', function (e) {
   e.respondWith(caches.open(VERSION).then(function (c) {
     return c.match(req, { ignoreSearch: true }).then(function (guardado) {
       var red = fetch(req).then(function (res) {
-        if (res && res.ok) c.put(req, res.clone());
+        if (res && (res.ok || res.type === 'opaque')) c.put(req, res.clone());
         return res;
       }).catch(function () {
         return guardado || (req.mode === 'navigate' ? c.match('./index.html') : undefined);

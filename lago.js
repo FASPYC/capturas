@@ -231,7 +231,7 @@ function lgPintarCuenta() {
   el('lgN').textContent = n; el('lgTot').value = '';
   var res = meds.map(function (x) { return esc(x.nombre) + ': <strong>' + l.filter(function (c) { return !c.mm && lgNum(c.m) === x.cm; }).length + '</strong>'; });
   var nmm = l.filter(function (c) { return c.mm; }), np = l.filter(function (c) { return c.m === 'P'; }).length;
-  if (LG.medirMM) res.push('medidas: <strong>' + nmm.length + '</strong>' + (nmm.length ? ' (' + nmm.map(function (c) { return esc(String(c.m).replace('.', ',')); }).join(' · ') + ')' : ''));
+  if (LG.medirMM) res.push('medidas: <strong>' + nmm.length + '</strong>' + (nmm.length ? ' (' + nmm.map(function (c) { return lgMm(c.m); }).join(' · ') + ')' : ''));
   if (np) res.push('P: <strong>' + np + '</strong>');
   el('lgRes').innerHTML = res.join(' · ') + '<br><strong style="font-size:18px">TOTAL ' + l.length + (l.length === 1 ? ' captura' : ' capturas') + '</strong>';
   var mx = Number(LG.medirMM) || 0;
@@ -296,18 +296,20 @@ el('lgPonTot').addEventListener('click', function () {
     lgMsg('verde', '✔ ' + med.nombre + ': ' + v + ' · D. ' + dp.d);
   });
 });
-// medir al milímetro
+// medir al milímetro: el juez escribe milímetros (324); se guarda y se envía en cm (32.4), que es con lo que puntúa la clasificación
+function lgMm(cm) { return Math.round(lgNum(cm) * 10) + ' mm'; }
 el('lgBMM').addEventListener('click', function () { el('lgMMcaja').style.display = 'block'; el('lgMMv').value = ''; el('lgMMv').focus(); });
 el('lgMMno').addEventListener('click', function () { el('lgMMcaja').style.display = 'none'; });
 el('lgMMsi').addEventListener('click', function () {
   var dp = lgDep(); if (!dp) return;
-  var v = String(el('lgMMv').value).trim().replace(',', '.');
-  if (!/^\d{1,2}(\.\d{1,2})?$/.test(v) || !(Number(v) > 0)) return lgMsg('rosa', 'Escriba la medida en cm (por ejemplo 32,4).');
+  var v = String(el('lgMMv').value).trim();
+  if (!/^[1-9]\d\d$/.test(v)) return lgMsg('rosa', 'Escriba la medida en MILÍMETROS, con 3 cifras (32,4 cm son 324).');
+  v = String(Number(v) / 10);
   var mx = Number(LG.medirMM) || 0;
   if (lgCaps(dp.d).filter(function (c) { return c.mm; }).length >= mx) return lgMsg('rosa', 'Ya están medidas las ' + mx + ' capturas de esta manga.');
-  lgConfirmar('Captura medida: ' + v.replace('.', ',') + ' cm', function () {
+  lgConfirmar('Captura medida: ' + lgMm(v), function () {
     lgEnviar(dp.d, v, true); el('lgMMcaja').style.display = 'none'; lgPintarCuenta();
-    lgMsg('verde', '✔ Medida ' + v.replace('.', ',') + ' cm · D. ' + dp.d);
+    lgMsg('verde', '✔ Medida ' + lgMm(v) + ' · D. ' + dp.d);
   });
 });
 // P: captura perdida
@@ -330,7 +332,7 @@ el('lgEditar').addEventListener('click', function () {
   var dp = lgDep(); if (!dp) return;
   var l = lgCaps(dp.d);
   el('lgEdLista').innerHTML = l.length ? l.map(function (c) {
-    return '<div class="ecap"><span class="v">' + esc(String(c.m).replace('.', ',')) + (c.m === 'P' ? '' : ' cm') + (c.mm ? ' (medida)' : '') + ' · ' + horaTxt(c.ts) + '</span>' +
+    return '<div class="ecap"><span class="v">' + (c.mm ? lgMm(c.m) + ' (medida)' : esc(String(c.m).replace('.', ',')) + (c.m === 'P' ? '' : ' cm')) + ' · ' + horaTxt(c.ts) + '</span>' +
       '<button class="rojo" data-b="' + c.id + '">🗑</button></div>';
   }).join('') : '<div class="gris">Sin capturas.</div>';
   el('lgEd').style.display = el('lgEd').style.display === 'block' ? 'none' : 'block';

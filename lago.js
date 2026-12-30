@@ -94,6 +94,18 @@ function lgSes() { return 'LAGO|' + (LG && LG.cto ? LG.cto + '|' : '') + LGS.jue
 function lgCaps(d) {
   return caps.filter(function (c) { return c.s === lgSes() && c.manga === LGS.manga && c.d === d && !c.anul; });
 }
+// Cupo: cuántas capturas le quedan al deportista en esta manga (sin cupo, sin límite). La P también cuenta.
+function lgQuedan(d) { var q = Number(LG.cupo) || 0; return q > 0 ? Math.max(0, q - lgCaps(d).length) : Infinity; }
+function lgHoraCupo(d) {      // la escrita a mano o la de su última captura
+  var h = LGS.hc && LGS.hc[LGS.manga + '|' + d];
+  return h || horaTxt(Math.max.apply(null, lgCaps(d).map(function (c) { return c.ts; })));
+}
+function lgLleno(d) {         // cupo completo: avisa y no deja anotar
+  if (lgQuedan(d) > 0) return false;
+  lgMsg('rosa', 'CUPO COMPLETO · D. ' + d + ' · ' + lgHoraCupo(d) + '\nNo admite más capturas. Si hay un error, bórrela en VER / BORRAR CAPTURAS.');
+  return true;
+}
+function lgHecho(d, t) { if (lgQuedan(d) > 0) lgMsg('verde', t); else lgMsg('verde', '✔ CUPO COMPLETO · D. ' + d + '\nHora de finalización: ' + lgHoraCupo(d)); }
 function lgNum(m) { return Number(String(m).replace(',', '.')); }
 function lgEnviar(d, medida, mm) {
   var it = encolar({ tipo: 'captura', manga: LGS.manga, control: 0, juez: LGS.juez.n, pescador: d, medida: String(medida) });
@@ -103,6 +115,7 @@ function lgEnviar(d, medida, mm) {
 }
 function lgBorrar(c) {
   encolar({ tipo: 'correccion', corrige: c.id, medida: 'BORRAR', manga: LGS.manga, control: 0, juez: LGS.juez.n, pescador: c.d, ts: c.ts });
+  if (LGS.hc) delete LGS.hc[LGS.manga + '|' + c.d];
   c.anul = true; guardarTodo();
 }
 
@@ -235,7 +248,11 @@ function lgPintarCuenta() {
   if (np) res.push('P: <strong>' + np + '</strong>');
   el('lgRes').innerHTML = res.join(' · ') + '<br><strong style="font-size:18px">TOTAL ' + l.length + (l.length === 1 ? ' captura' : ' capturas') + '</strong>';
   var mx = Number(LG.medirMM) || 0;
-  el('lgBMM').disabled = nmm.length >= mx;
+  var lleno = lgQuedan(dp.d) <= 0;
+  if (Number(LG.cupo) > 0) el('lgRes').innerHTML += lleno ? '<div style="background:#38761d;color:#fff;border-radius:8px;padding:10px;margin-top:8px;font-weight:bold;font-size:18px">CUPO COMPLETO<br>Hora de finalización: ' + esc(lgHoraCupo(dp.d)) + '</div>' : '<br>Cupo: ' + l.length + ' de ' + LG.cupo;
+  ['lgMas', 'lgP'].forEach(function (i) { el(i).disabled = lleno; });
+  if (lleno) el('lgMMcaja').style.display = 'none';
+  el('lgBMM').disabled = lleno || nmm.length >= mx;
   el('lgBMM').textContent = nmm.length >= mx ? 'MEDIR CAPTURA (' + mx + ' de ' + mx + ' · completo)' : 'MEDIR CAPTURA (' + (nmm.length + 1) + ' de ' + mx + ')';
   // estado del deportista en el desplegable
   var op = el('lgDep').querySelector('option[value="' + dp.d + '"]');
@@ -268,9 +285,10 @@ el('lgMed').addEventListener('change', lgPintarCuenta);
 // + una captura de esa medida
 el('lgMas').addEventListener('click', function () {
   var dp = lgDep(), med = (LG.medidas || [])[Number(el('lgMed').value) || 0]; if (!dp || !med) return;
+  if (lgLleno(dp.d)) return;
   lgConfirmar('+1 captura de ' + med.nombre, function () {
     lgEnviar(dp.d, med.cm, false); lgPintarCuenta();
-    lgMsg('verde', '✔ +1 · ' + med.nombre + ' · D. ' + dp.d + ' · ' + horaTxt(Date.now()));
+    lgHecho(dp.d, '✔ +1 · ' + med.nombre + ' · D. ' + dp.d + ' · ' + horaTxt(Date.now()));
   });
 });
 // − quita la última de esa medida
@@ -289,11 +307,12 @@ el('lgPonTot').addEventListener('click', function () {
   var l = lgCaps(dp.d).filter(function (c) { return !c.mm && lgNum(c.m) === med.cm; });
   var dif = Number(v) - l.length;
   if (!dif) return lgMsg('verde', 'Ya tenía ' + v + ' de ' + med.nombre + '.');
+  if (dif > lgQuedan(dp.d)) return lgMsg('rosa', 'El cupo es de ' + LG.cupo + ' capturas. A D. ' + dp.d + ' le quedan ' + lgQuedan(dp.d) + '.');
   lgConfirmar({ t: (dif > 0 ? 'Añadir ' + dif : 'Quitar ' + (-dif)) + ' captura(s) de ' + med.nombre + '\nTotal: ' + v, force: true }, function () {
     if (dif > 0) for (var i = 0; i < dif; i++) lgEnviar(dp.d, med.cm, false);
     else for (var k = 0; k < -dif; k++) lgBorrar(l[l.length - 1 - k]);
     lgPintarCuenta();
-    lgMsg('verde', '✔ ' + med.nombre + ': ' + v + ' · D. ' + dp.d);
+    lgHecho(dp.d, '✔ ' + med.nombre + ': ' + v + ' · D. ' + dp.d);
   });
 });
 // medir al milímetro: el juez escribe milímetros (324); se guarda y se envía en cm (32.4), que es con lo que puntúa la clasificación
@@ -307,14 +326,16 @@ el('lgMMsi').addEventListener('click', function () {
   v = String(Number(v) / 10);
   var mx = Number(LG.medirMM) || 0;
   if (lgCaps(dp.d).filter(function (c) { return c.mm; }).length >= mx) return lgMsg('rosa', 'Ya están medidas las ' + mx + ' capturas de esta manga.');
+  if (lgLleno(dp.d)) return;
   lgConfirmar('Captura medida: ' + lgMm(v), function () {
     lgEnviar(dp.d, v, true); el('lgMMcaja').style.display = 'none'; lgPintarCuenta();
-    lgMsg('verde', '✔ Medida ' + lgMm(v) + ' · D. ' + dp.d);
+    lgHecho(dp.d, '✔ Medida ' + lgMm(v) + ' · D. ' + dp.d);
   });
 });
 // P: captura perdida
 el('lgP').addEventListener('click', function () {
   var dp = lgDep(); if (!dp) return;
+  if (lgLleno(dp.d)) return;
   lgConfirmar({ t: 'CAPTURA PERDIDA (P)', force: true }, function () {
     lgEnviar(dp.d, 'P', false); lgPintarCuenta(); lgMsg('amar', 'P anotada · D. ' + dp.d);
   });
@@ -325,6 +346,7 @@ el('lgCupoOk').addEventListener('click', function () {
   var h = String(el('lgCupoH').value).trim();
   if (!/^\d{1,2}:\d{2}$/.test(h)) return lgMsg('rosa', 'Escriba la hora del cupo como 10:40.');
   encolar({ tipo: 'bonificacion', hora: h, manga: LGS.manga, control: 0, juez: LGS.juez.n, pescador: dp.d });
+  LGS.hc = LGS.hc || {}; LGS.hc[LGS.manga + '|' + dp.d] = h; lgGuardar(); lgPintarCuenta();
   lgMsg('verde', '✔ Hora del cupo ' + h + ' · D. ' + dp.d);
 });
 // editar: lista de capturas del deportista para borrar

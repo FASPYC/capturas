@@ -1,17 +1,19 @@
 // ================= FASPYC CAPTURAS · lago.js =================
-// LAGO con jueces (pestaña JUECES LAGO): el juez escanea la plica de un deportista (o escribe su dorsal),
-// mete SU código de acceso (sus iniciales) y le salen los deportistas de sus tramos en cada manga abierta.
+// LAGO con jueces (pestaña JUECES LAGO): el juez escribe SU DNI y le salen los deportistas de sus tramos en cada manga abierta.
+// No escanea nada. El DNI lo comprueba el receptor (la primera vez hace falta cobertura); en el móvil no se guarda: queda un «pase».
+// Los tramos pueden cambiar en una manga (cambio de bloque entre jueces): la app se actualiza sola con cobertura, sin volver a entrar.
 // Capturas por medidas (contador + / − o total), medidas al milímetro (con máximo), P, hora del cupo y editar.
 // SIN jueces (pestaña JUECES LAGO vacía) controlan los propios deportistas: el que descansa escanea el bloque gris
 // de su plica (o escribe su dorsal y el CÓDIGO DE CONTROL de ese bloque) y le salen los deportistas de sus tramos,
 // SOLO en esa manga (no puede cambiar de manga). Si la manga se cierra, puede seguir enviando incidencias.
 // Cada captura se guarda en el móvil y se envía sola (datos.js). En río todo sigue como antes.
 var LG = lsGet('fc_lago', null);          // paquete de lago del receptor (configuración, sorteo y jueces)
-var LGS = lsGet('fc_lgs', null);          // sesión: { juez:{n,t}, manga, d, aviso:{manga:n}, fija: manga del control (solo deportistas) }
+var LGS = lsGet('fc_lgs', null);          // sesión: { juez:{n,t,c:{manga:tramos},pase,act}, manga, d, aviso:{manga:n}, fija: manga del control (solo deportistas) }
+var LGJ = lsGet('fc_lgj', null);          // último juez que entró en este móvil: puede continuar sin cobertura tras pulsar SALIR
 var lgQR = null;                           // código de control leído del último QR escaneado { c, m }
 var bajandoLago = false;
 
-function lgGuardar() { lsSet('fc_lgs', LGS); }
+function lgGuardar() { lsSet('fc_lgs', LGS); if (LGS && LGS.juez && LGS.juez.pase) { LGJ = LGS; lsSet('fc_lgj', LGJ); } }
 function lgHayJueces() { return !!(LG && LG.jueces && LG.jueces.length); }
 function lgActivo() { return !!(LG && LG.lago && (lgHayJueces() || (LG.controles && LG.controles.length))); }
 
@@ -19,15 +21,34 @@ function bajarLago(forzar) {
   if (bajandoLago) return;
   if (!forzar && LG && Date.now() - (LG.cuando || 0) < 5 * 60000) return;
   bajandoLago = true;
-  llamar({ accion: 'lago' }, function (r) {
+  var pase = (LGS && LGS.juez && LGS.juez.pase) || '';
+  llamar(pase ? { accion: 'lago', pase: pase } : { accion: 'lago' }, function (r) {
     bajandoLago = false;
     if (!r || !r.ok) return;                 // sin cobertura: se queda con lo que tenía
-    r.cuando = Date.now();
-    LG = r; lsSet('fc_lago', LG); lgInicio();
-    if (LGS && el('pLago').style.display === 'block') lgPintar();
+    var antes = lgFirma(LG), cambiado = false, sigue = !!(pase && LGS && LGS.juez && LGS.juez.pase === pase);
+    if (sigue && r.lago) cambiado = lgPonJuez(r);
+    lgPonPaquete(r);
+    if (LGS && LGS.juez && el('pLago').style.display === 'block') {
+      if (cambiado || lgFirma(LG) !== antes) lgPintar(); else lgPintarJuez();
+      if (cambiado) lgMsg('rosa', cambiado);
+    }
   });
 }
-
+function lgPonPaquete(r) { delete r.juez; delete r.texto; r.cuando = Date.now(); LG = r; lsSet('fc_lago', LG); lgInicio(); }
+function lgFirma(p) { return p ? JSON.stringify([p.lago, p.mangasAbiertas, p.cupo, p.medirMM, p.medidas, p.jueces, p.controles, p.sorteo]) : ''; }
+// Tramos del juez en una manga (contando los cambios de bloque)
+function lgTr(m) { var j = LGS.juez; return (j.c && j.c[m]) || j.t || []; }
+// Pone los tramos que acaba de mandar el receptor. Devuelve el aviso si han cambiado los de la manga que tiene en pantalla.
+function lgPonJuez(r) {
+  var antes = JSON.stringify(lgTr(LGS.manga)), j = r.juez;
+  if (j) LGS.juez = { n: LGS.juez.n, t: j.t, c: j.c || {}, pase: j.pase, act: Date.now() };
+  else { LGS.juez.t = []; LGS.juez.c = {}; LGS.juez.act = Date.now(); }     // ya no está en la lista: no puede registrar
+  var cambia = LGS.manga && JSON.stringify(lgTr(LGS.manga)) !== antes;
+  if (cambia) { LGS.d = 0; lgConf = null; el('lgConf').style.display = 'none'; el('lgMMcaja').style.display = 'none'; el('lgEd').style.display = 'none'; }
+  lgGuardar();
+  if (!j) return r.texto || 'Ya no está en la lista de jueces. Avise al director.';
+  return cambia ? '⚠ EL DIRECTOR HA CAMBIADO SUS TRAMOS EN LA MANGA ' + LGS.manga + '\nAhora controla los tramos ' + lgTramosTxt(lgTr(LGS.manga)) + '. Compruebe el deportista antes de anotar.' : false;
+}
 // ---------- datos del sorteo ----------
 function lgAbiertas() {
   var a = LG && LG.mangasAbiertas;
@@ -44,7 +65,7 @@ function lgTramoTxt(t) {
 }
 // Deportistas que pescan en los tramos del juez en esa manga, ordenados por tramo
 function lgDeps(m) {
-  var dep = (LG.sorteo && LG.sorteo.dep) || [], tr = LGS.juez.t, out = [];
+  var dep = (LG.sorteo && LG.sorteo.dep) || [], tr = lgTr(m), out = [];
   dep.forEach(function (x) {
     var t = x.t[m - 1];
     if (typeof t === 'number' && t > 0 && tr.indexOf(t) >= 0) out.push({ d: x.d, n: x.n, t: t });
@@ -85,26 +106,24 @@ function lgBorrar(c) {
 }
 
 // ---------- ENTRADA ----------
-// La llama pantalla.js al escanear una plica o escribir un dorsal. Devuelve true si es lago (con jueces o con controles).
-// Con jueces: plica del deportista + código del juez. Sin jueces: bloque gris del que controla + su código de control.
+// Con jueces: en la pantalla de inicio solo está la casilla del DNI (lgInicio y lgEntrarJuez).
+// Sin jueces: la llama pantalla.js al escanear el bloque gris del que controla o escribir su dorsal y su código de control. Devuelve true si es lago.
 function lagoEntrada(dorsal) {
   if (!lgActivo()) return false;
   dorsal = Number(dorsal);
   var qr = lgQR; lgQR = null;
   if (!(dorsal > 0)) return false;
-  if (!lgHayJueces()) {
-    var cod = qr ? qr.c : String(el('iCod').value || '').trim();
-    if (/^\d{4}$/.test(cod)) { lgEntrarControl(dorsal, cod, function (e) { if (e) lgPedirCodigo(dorsal, e); }); return true; }
-  }
+  if (lgHayJueces()) { ver('pInicio'); return true; }
+  var cod = qr ? qr.c : String(el('iCod').value || '').trim();
+  if (/^\d{4}$/.test(cod)) { lgEntrarControl(dorsal, cod, function (e) { if (e) lgPedirCodigo(dorsal, e); }); return true; }
   lgPedirCodigo(dorsal, '');
   return true;
 }
 function lgPedirCodigo(dorsal, error) {
   LGS = { pendiente: dorsal }; lgGuardar();
-  var jz = lgHayJueces();
-  el('lcTit').textContent = (jz ? 'PLICA D. ' : 'CONTROL · D. ') + dorsal + ' · LAGO';
-  document.querySelector('#pLagoCod label').textContent = jz ? 'CÓDIGO DE ACCESO DEL JUEZ' : 'CÓDIGO DE CONTROL (bloque gris de su plica)';
-  el('lcAyuda').textContent = jz ? 'Solo el juez que controla el tramo de este deportista.' : 'Escriba las 4 cifras del bloque gris de la manga en la que controla.';
+  el('lcTit').textContent = 'CONTROL · D. ' + dorsal + ' · LAGO';
+  document.querySelector('#pLagoCod label').textContent = 'CÓDIGO DE CONTROL (bloque gris de su plica)';
+  el('lcAyuda').textContent = 'Escriba las 4 cifras del bloque gris de la manga en la que controla.';
   el('lcCod').value = ''; mostrar('lcMsg', 'rosa', error || '');
   ver('pLagoCod'); setTimeout(function () { el('lcCod').focus(); }, 200);
 }
@@ -130,31 +149,33 @@ function lagoDorsalDeQR(txt) {
 function lgHex(b) { return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
 
 el('lcEntrar').addEventListener('click', function () {
-  var cod = String(el('lcCod').value || '').trim().toUpperCase(), b = this;
-  if (!lgHayJueces()) {                              // deportista que controla
-    if (!/^\d{4}$/.test(cod)) return mostrar('lcMsg', 'rosa', 'Escriba las 4 cifras del CÓDIGO DE CONTROL.');
-    b.disabled = true;
-    return lgEntrarControl(LGS.pendiente, cod, function (e) { b.disabled = false; mostrar('lcMsg', 'rosa', e); });
-  }
-  if (!cod) return mostrar('lcMsg', 'rosa', 'Escriba su código de acceso de juez.');
+  var cod = String(el('lcCod').value || '').trim(), b = this;
+  if (!/^\d{4}$/.test(cod)) return mostrar('lcMsg', 'rosa', 'Escriba las 4 cifras del CÓDIGO DE CONTROL.');
   b.disabled = true;
-  sha(utf8(cod + '|' + LG.sal)).then(function (h) {
-    b.disabled = false;
-    h = lgHex(h);
-    var juez = null;
-    LG.jueces.forEach(function (j) { if (j.h === h) juez = j; });
-    if (!juez) return mostrar('lcMsg', 'rosa', 'Código de acceso incorrecto.\nSolo el juez que controla este deportista puede registrar sus capturas.');
-    var d = LGS.pendiente;
-    LGS = { juez: { n: juez.n, t: juez.t }, manga: 0, d: d, aviso: {} };
-    var mj = lgMangasJuez();
-    if (!lgAbiertas().length) { lgGuardar(); return mostrar('lcMsg', 'rosa', 'El director todavía no ha abierto ninguna manga.\nVuelva a intentarlo cuando las abra (necesita cobertura una vez).'); }
-    var suya = mj.filter(function (m) { return lgDeps(m).some(function (x) { return x.d === d; }); });
-    if (!suya.length) { LGS = null; lgGuardar(); return mostrar('lcMsg', 'rosa', 'El D. ' + d + ' no pesca en sus tramos en las mangas abiertas.\nCompruebe la plica.'); }
-    LGS.manga = suya[0]; lgGuardar();
-    lgPintar();
-  }, function () { b.disabled = false; mostrar('lcMsg', 'rosa', 'No se ha podido comprobar el código. Inténtelo otra vez.'); });
+  lgEntrarControl(LGS.pendiente, cod, function (e) { b.disabled = false; mostrar('lcMsg', 'rosa', e); });
 });
-el('lcVolver').addEventListener('click', function () { LGS = null; lgGuardar(); ver('pInicio'); });
+
+// Juez externo: escribe su DNI, el receptor dice quién es y qué tramos lleva
+function lgEntrarJuez() {
+  var dni = String(el('ljDni').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), b = el('ljEntrar');
+  if (b.disabled) return;
+  if (!/^[XYZ]?\d{6,8}[A-Z]$/.test(dni)) return mostrar('ljMsg', 'rosa', 'Escriba su DNI completo, con la letra.');
+  b.disabled = true; b.textContent = 'COMPROBANDO…'; mostrar('ljMsg', 'rosa', '');
+  llamar({ accion: 'lago', dni: dni, movil: MOVIL }, function (r) {
+    b.disabled = false; b.textContent = 'ENTRAR';
+    if (!r || !r.ok) return mostrar('ljMsg', 'rosa', 'No hay cobertura o el sistema no contesta.\nPara entrar hace falta cobertura una vez; después puede anotar sin ella.');
+    var j = r.juez, motivo = r.texto;
+    lgPonPaquete(r);
+    if (!j) return mostrar('ljMsg', 'rosa', lgActivo() ? (motivo || 'Ese DNI no está en la lista de jueces.') : 'Ahora mismo no hay un campeonato de lago con jueces.');
+    el('ljDni').value = '';
+    LGS = { juez: { n: j.n, t: j.t, c: j.c || {}, pase: j.pase, act: Date.now() }, manga: 0, d: 0, aviso: {} };
+    lgGuardar(); lgPintar(); lgMsg('verde', '');
+  });
+}
+el('ljEntrar').addEventListener('click', lgEntrarJuez);
+el('ljDni').addEventListener('keydown', function (e) { if (e.key === 'Enter') lgEntrarJuez(); });
+el('ljSeguir').addEventListener('click', function () { if (!LGJ) return; LGS = LGJ; lgGuardar(); lgPintar(); lgMsg('verde', ''); bajarLago(true); });
+el('lcVolver').addEventListener('click', function () { LGS = null; lgGuardar(); lgInicio(); ver('pInicio'); });
 
 // ---------- PANTALLA DE REGISTRO ----------
 var lgConf = null;
@@ -171,16 +192,16 @@ function lgPintar() {
     '<option>SIN MANGAS ABIERTAS</option>';
   el('lgManga').disabled = !!LGS.fija || mj.length < 2;
   var a = LG.mangasAbiertas;
-  el('lgAb').textContent = cerrada ? 'MANGA CERRADA · solo incidencias' : (a ? 'abiertas ' + a.desde + '-' + a.hasta : 'ninguna abierta');
+  el('lgAb').textContent = cerrada && LGS.manga ? 'MANGA CERRADA · solo incidencias' : (a ? 'abiertas ' + a.desde + '-' + a.hasta : 'ninguna abierta');
   var deps = lgDeps(LGS.manga), dp = lgDep();
   if (dp) LGS.d = dp.d;
   lgGuardar();
   el('lgDep').innerHTML = deps.map(function (x) {
     return '<option value="' + x.d + '"' + (x.d === LGS.d ? ' selected' : '') + '>' + esc(lgTramoTxt(x.t) + ' · ' + x.n + ' · ' + lgCaps(x.d).length) + '</option>';
   }).join('');
-  el('lgCab').innerHTML = cerrada ? 'MANGA ' + LGS.manga + ' CERRADA<br>Solo puede enviar incidencias' :
+  el('lgCab').innerHTML = !LGS.manga ? 'Todavía no hay mangas abiertas para sus tramos.<br>Con cobertura se actualiza solo.' : cerrada ? 'MANGA ' + LGS.manga + ' CERRADA<br>Solo puede enviar incidencias' :
     (dp ? 'MANGA ' + LGS.manga + '<br>' + esc(dp.n) + '<br>TRAMO ' + esc(lgTramoTxt(dp.t)) : 'Sin deportistas en sus tramos');
-  el('lgJuez').textContent = LGS.fija ? 'CONTROL · D. ' + LGS.juez.d + ' · TRAMOS ' + lgTramosTxt(LGS.juez.t) : 'JUEZ · ' + LGS.juez.n;
+  lgPintarJuez();
   // medidas
   var meds = LG.medidas || [];
   var selAnt = el('lgMed').value;
@@ -195,6 +216,12 @@ function lgPintar() {
   ['lgRes', 'lgP', 'lgEditar'].forEach(function (i) { el(i).style.display = cerrada ? 'none' : ''; });
   if (cerrada) { el('lgEd').style.display = 'none'; return; }
   lgPintarCuenta();
+}
+function lgPintarJuez() {
+  var j = LGS.juez;
+  if (LGS.fija) { el('lgJuez').textContent = 'CONTROL · D. ' + j.d + ' · TRAMOS ' + lgTramosTxt(j.t); return; }
+  el('lgJuez').innerHTML = 'JUEZ · ' + esc(j.n) + (LGS.manga ? '<br>MANGA ' + LGS.manga + ' · TRAMOS ' + (esc(lgTramosTxt(lgTr(LGS.manga))) || 'ninguno') : '') +
+    (j.act ? ' · actualizado a las ' + horaTxt(j.act).slice(0, 5) : '');
 }
 function lgPintarCuenta() {
   var dp = lgDep(); if (!dp) return;
@@ -319,22 +346,31 @@ el('lgInc').addEventListener('click', function () {
   encolar({ tipo: 'incidencia', texto: t, manga: LGS.manga, control: 0, juez: LGS.juez.n, pescador: dp ? dp.d : 0 });
   el('lgIncT').value = ''; lgMsg('amar', 'Incidencia enviada al director.');
 });
-el('lgSalir').addEventListener('click', function () { LGS = null; lgGuardar(); ver('pInicio'); });
+el('lgSalir').addEventListener('click', function () { LGS = null; lgGuardar(); lgInicio(); ver('pInicio'); });
 
 // ---------- arranque ----------
 var alCambiarBase = window.alCambiarDatos;
 window.alCambiarDatos = function () { if (alCambiarBase) alCambiarBase(); if (LGS && LGS.juez && el('pLago').style.display === 'block' && !lgCerrada()) lgPintarCuenta(); };
 window.addEventListener('online', function () { bajarLago(true); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) bajarLago(false); });
+setInterval(function () { if (!document.hidden && LGS && LGS.juez && LGS.juez.pase) bajarLago(false); }, 60000);   // como mucho baja cada 5 minutos
+if (LGS && LGS.juez && !LGS.fija && !LGS.juez.pase) { LGS = null; lgGuardar(); }   // sesión de antes de entrar con DNI
 bajarLago(true);
 if (LGS && LGS.juez && LG) lgPintar();
 
-// En la pantalla de inicio de lago: con jueces hablan de la plica del deportista; sin jueces, del bloque gris del que controla
+// Pantalla de inicio: con jueces, solo la casilla del DNI; sin jueces, el bloque gris del que controla. En río, como siempre.
 function lgInicio() {
-  if (!lgActivo()) return;
-  var jz = lgHayJueces(), lb = document.querySelectorAll('#pInicio label');
-  el('bEscMia').textContent = jz ? '📷 ESCANEAR LA PLICA DEL DEPORTISTA' : '📷 ESCANEAR EL BLOQUE GRIS DE SU PLICA';
-  if (lb[0]) lb[0].textContent = jz ? 'DORSAL DEL DEPORTISTA' : 'SU DORSAL';
-  if (lb[1]) lb[1].textContent = jz ? 'CÓDIGO (no hace falta en lago)' : 'CÓDIGO DE CONTROL (bloque gris)';
+  var jz = lgActivo() && lgHayJueces();
+  Array.prototype.forEach.call(el('pInicio').children, function (x) {
+    if (x.tagName === 'H1' || x.id === 'mInicio') return;
+    x.style.display = (x.id === 'pInicioJuez') === jz ? '' : 'none';
+  });
+  el('ljSeguir').style.display = LGJ && LGJ.juez ? '' : 'none';
+  if (LGJ && LGJ.juez) el('ljSeguir').textContent = '▶ CONTINUAR COMO ' + LGJ.juez.n;
+  if (!lgActivo() || jz) return;
+  var lb = document.querySelectorAll('#pInicio .fila label');
+  el('bEscMia').textContent = '📷 ESCANEAR EL BLOQUE GRIS DE SU PLICA';
+  if (lb[0]) lb[0].textContent = 'SU DORSAL';
+  if (lb[1]) lb[1].textContent = 'CÓDIGO DE CONTROL (bloque gris)';
 }
 lgInicio();

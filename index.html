@@ -81,6 +81,16 @@
     </div>
     <button id="bManual">CONTINUAR</button>
     <div id="mInicio" class="msg rosa"></div>
+    <!-- LAGO con jueces externos: el juez entra solo con su DNI (lago.js) -->
+    <div id="pInicioJuez" style="display:none">
+      <div style="background:#0e5c47;color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:bold;font-size:18px">LAGO · JUECES EXTERNOS</div>
+      <button id="ljSeguir" class="grande" style="display:none"></button>
+      <label>DNI DEL JUEZ</label>
+      <input id="ljDni" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="con la letra" style="text-transform:uppercase;text-align:center">
+      <button id="ljEntrar" class="azul2" style="padding:18px 4px;font-size:18px">ENTRAR</button>
+      <div id="ljMsg" class="msg rosa"></div>
+      <div class="gris" style="margin-top:8px">La primera vez hace falta cobertura. Después puede anotar sin ella.</div>
+    </div>
   </div>
 
   <!-- 2 · LO QUE LE TOCA -->
@@ -148,12 +158,12 @@ Si hay algún error, corríjalo o avise al responsable de la competición.</div>
     <button id="bResTerminar" class="rojo">TERMINAR</button>
   </div>
 
-  <!-- 7 · LAGO: CÓDIGO DEL JUEZ -->
+  <!-- 7 · LAGO: CÓDIGO DE CONTROL (sin jueces externos) -->
   <div id="pLagoCod" class="pant">
     <div id="lcTit" style="background:#0e5c47;color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:bold;font-size:18px"></div>
-    <label>CÓDIGO DE ACCESO DEL JUEZ</label>
+    <label>CÓDIGO DE CONTROL (bloque gris de su plica)</label>
     <input id="lcCod" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px;text-align:center">
-    <div id="lcAyuda" class="gris" style="margin-top:4px">Solo el juez que controla el tramo de este deportista.</div>
+    <div id="lcAyuda" class="gris" style="margin-top:4px">Escriba las 4 cifras del bloque gris de la manga en la que controla.</div>
     <button id="lcEntrar" class="azul2" style="padding:18px 4px;font-size:18px">ENTRAR</button>
     <div id="lcMsg" class="msg rosa"></div>
     <button id="lcVolver" class="blanco">VOLVER</button>

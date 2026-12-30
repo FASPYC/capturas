@@ -368,7 +368,7 @@ el('lgEdLista').addEventListener('click', function (ev) {
 el('lgInc').addEventListener('click', function () {
   var t = String(el('lgIncT').value).trim(), dp = lgDep();
   if (!t) return lgMsg('rosa', 'Escriba la incidencia.');
-  encolar({ tipo: 'incidencia', texto: t, manga: LGS.manga, control: 0, juez: LGS.juez.n, pescador: dp ? dp.d : 0 });
+  if (!pmIncidencia({ tipo: 'incidencia', texto: t, manga: LGS.manga, control: 0, juez: LGS.juez.n, pescador: dp ? dp.d : 0 })) return;
   el('lgIncT').value = ''; lgMsg('amar', 'Incidencia enviada al director.');
 });
 el('lgSalir').addEventListener('click', function () { LGS = null; lgGuardar(); lgInicio(); ver('pInicio'); });

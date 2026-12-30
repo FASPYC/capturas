@@ -268,7 +268,7 @@ el('bIncCancelar').addEventListener('click', function () { pintarReg(); });
 el('bIncEnviar').addEventListener('click', function () {
   var t = el('incTexto').value.trim();
   if (!t) return mostrar('incMsg', 'rosa', 'Escriba la incidencia.');
-  encolar(Object.assign(base(), { tipo: 'incidencia', texto: t }));
+  if (!pmIncidencia(Object.assign(base(), { tipo: 'incidencia', texto: t }))) return;      // con su foto, si la lleva (permiso.js)
   el('incTexto').value = '';
   pintarReg();
   mostrar('msg', 'amar', 'Incidencia guardada. ' + (navigator.onLine ? 'Enviando al director…' : 'Se enviará sola al haber cobertura.'));

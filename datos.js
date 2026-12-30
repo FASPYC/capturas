@@ -48,7 +48,7 @@ function encolar(item) {
 // ---------- Envío ----------
 function llamar(cuerpo, alAcabar) {
   var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  var tiempo = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
+  var tiempo = setTimeout(function () { if (ctrl) ctrl.abort(); }, (cuerpo.items && cuerpo.items[0] && cuerpo.items[0].foto) ? 60000 : 30000);
   var t0 = Date.now();
   fetch(RECEPTOR, {
     method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },

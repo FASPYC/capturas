@@ -57,7 +57,7 @@ function pmReducir(archivo) {
 }
 
 function pmEnviar(p) {
-  if (!lsSet('fc_foto_' + p.id, fotoLista.foto)) { alert('No queda sitio en el móvil para otra foto. Espere a tener cobertura y que se envíe la anterior.'); return; }
+  if (!pmGuardaFoto(p.id, fotoLista.foto)) { alert('No queda sitio en el móvil para otra foto. Espere a tener cobertura y que se envíe la anterior.'); return; }
   p.est = 'ESP'; fotoLista = null; pmGuardar();
   encolar({ id: p.id, tipo: 'solicitud', corrige: p.corrige, medida: p.medida, ts: p.ts, fase: p.fase, manga: p.manga, control: p.control, pescador: p.pescador });
 }
@@ -70,8 +70,10 @@ function pmDeshacer(p) {
 }
 
 // ---------- Lo llama datos.js ----------
-// Lote a enviar: cada solicitud con foto va sola
+// Lote a enviar: cada foto va sola. Las incidencias con foto, al final: nunca retrasan una captura
 function pmLote() {
+  var cola = window.cola.filter(function (x) { return !x.conFoto; });
+  if (!cola.length) { var f = window.cola[0]; return [Object.assign({}, f, { foto: lsGet('fc_foto_' + f.id, '') })]; }
   if (cola[0].tipo === 'solicitud') return [Object.assign({}, cola[0], { foto: lsGet('fc_foto_' + cola[0].id, '') })];
   var l = [];
   for (var i = 0; i < cola.length && l.length < 40 && cola[i].tipo !== 'solicitud'; i++) l.push(cola[i]);
@@ -79,7 +81,7 @@ function pmLote() {
 }
 // true si la respuesta es de las que piden permiso
 function pmRespuesta(res, it) {
-  if (it.tipo === 'solicitud') { try { localStorage.removeItem('fc_foto_' + it.id); } catch (e) {} }
+  if (it.tipo === 'solicitud' || it.conFoto) { try { localStorage.removeItem('fc_foto_' + it.id); } catch (e) {} }
   if (it.tipo === 'correccion' && res.ok) {        // la captura aún estaba en espera (o la fase abierta): se ha cambiado sin más
     permisos = permisos.filter(function (x) { return x.id !== it.corrige; });
     if (res.espera) it = Object.assign({}, it, { tipo: 'captura', corrige: '' });
@@ -148,3 +150,45 @@ function pmPintar() {
   if (permisos.some(function (p) { return p.est === 'SI' || p.est === 'NO'; })) h += '<button data-q="vistos" class="blanco">ENTENDIDO</button>';
   c.innerHTML = h;
 }
+
+// ================= FOTO EN LAS INCIDENCIAS (río y lago) =================
+var fotoInc = '';                          // foto de la incidencia que se está escribiendo
+
+// Guarda una foto dejando siempre sitio en el móvil para las capturas
+function pmGuardaFoto(id, foto) {
+  var ok = lsSet('fc_foto_' + id, foto) && lsSet('fc_hueco', new Array(300001).join('x'));
+  try { localStorage.removeItem('fc_hueco'); if (!ok) localStorage.removeItem('fc_foto_' + id); } catch (e) {}
+  return ok;
+}
+function pmIncPintar() {
+  document.querySelectorAll('.incF').forEach(function (c) {
+    c.innerHTML = (fotoInc ? '<img src="data:image/jpeg;base64,' + fotoInc + '" style="width:100%;border-radius:10px;margin-top:8px">' : '') +
+      '<button data-q="poner" class="azul2">📷 ' + (fotoInc ? 'CAMBIAR LA FOTO' : 'AÑADIR FOTO') + '</button>' +
+      (fotoInc ? '<button data-q="quitar" class="blanco">QUITAR LA FOTO</button>' : '');
+  });
+}
+// Pone la incidencia en la cola, con su foto si la lleva. false si no cabe la foto (no se envía nada)
+function pmIncidencia(item) {
+  if (fotoInc) {
+    item.id = nuevoId();
+    if (!pmGuardaFoto(item.id, fotoInc)) { alert('No queda sitio en el móvil para la foto. Quítela y envíe solo el texto, o espere a tener cobertura.'); return false; }
+    item.conFoto = true;
+  }
+  encolar(item);
+  fotoInc = ''; pmIncPintar();
+  return true;
+}
+(function () {
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*'; inp.id = 'incArch'; inp.style.display = 'none';
+  document.body.appendChild(inp);
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.incF button') : null; if (!b) return;
+    if (b.getAttribute('data-q') === 'quitar') { fotoInc = ''; pmIncPintar(); } else { inp.value = ''; inp.click(); }
+  });
+  inp.addEventListener('change', function () {
+    if (!inp.files[0]) return;
+    pmReducir(inp.files[0]).then(function (f) { fotoInc = f; pmIncPintar(); }, function () { alert('No se ha podido leer la foto. Hágala otra vez.'); });
+  });
+  pmIncPintar();
+})();

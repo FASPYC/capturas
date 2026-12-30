@@ -35,7 +35,7 @@ function bajarLago(forzar) {
   });
 }
 function lgPonPaquete(r) { delete r.juez; delete r.texto; r.cuando = Date.now(); LG = r; lsSet('fc_lago', LG); lgInicio(); }
-function lgFirma(p) { return p ? JSON.stringify([p.lago, p.mangasAbiertas, p.cupo, p.medirMM, p.medidas, p.jueces, p.controles, p.sorteo]) : ''; }
+function lgFirma(p) { return p ? JSON.stringify([p.lago, p.cto, p.mangasAbiertas, p.cupo, p.medirMM, p.medidas, p.jueces, p.controles, p.sorteo]) : ''; }
 // Tramos del juez en una manga (contando los cambios de bloque)
 function lgTr(m) { var j = LGS.juez; return (j.c && j.c[m]) || j.t || []; }
 // Pone los tramos que acaba de mandar el receptor. Devuelve el aviso si han cambiado los de la manga que tiene en pantalla.
@@ -89,7 +89,8 @@ function lgDep() {
 }
 
 // ---------- capturas de este móvil ----------
-function lgSes() { return 'LAGO|' + LGS.juez.n; }
+// Cada campeonato lleva su marca (la pone NUEVO CAMPEONATO): así no se cuentan las capturas del campeonato anterior
+function lgSes() { return 'LAGO|' + (LG && LG.cto ? LG.cto + '|' : '') + LGS.juez.n; }
 function lgCaps(d) {
   return caps.filter(function (c) { return c.s === lgSes() && c.manga === LGS.manga && c.d === d && !c.anul; });
 }

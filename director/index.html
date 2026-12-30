@@ -213,8 +213,9 @@
     sorteolago: function (v) { return v ? 'Sorteos hasta la manga ' + v : 'Sorteos ocultos'; },
     abrir: function () { return 'Abrir el bot'; },
     abrirlago: function (v) { return 'Abrir el bot · mangas ' + v.desde + ' a ' + v.hasta; },
-    cerrar: function () { return 'Cerrar el bot'; },
-    encurso: function (v) { return (E.lago ? 'Manga ' : 'Fase ') + v + ' en curso'; }
+    cerrar: function (v) { return 'Cerrar el bot' + (v ? (v.grabar ? ' y grabar' : ' sin grabar') : ''); },
+    grabarlago: function () { return 'Grabar capturas pendientes'; },
+    encurso: function (v) { return (E.lago ? 'Manga ' : 'Fase ') + (v.manga || v) + ' en curso'; }
   };
   function accion(nombre, valor) {
     var campo = campoDe(nombre, valor);
@@ -239,7 +240,7 @@
       case 'capturas': E.capturasWeb = !!v; break;
       case 'tramos': E.tramosWeb = !!v; break;
       case 'apagon': E.apagon = !!v; break;
-      case 'finalizado': E.finalizado = !!v; if (v) { E.botAbierto = false; E.enCurso = 0; E.mangasAbiertas = null; } break;
+      case 'finalizado': E.finalizado = !!v; if (v) { E.sinGrabar = v.grabar ? [] : porGrabar(); if (v.grabar) E.tgManga = 0; E.botAbierto = false; E.enCurso = 0; E.mangasAbiertas = null; } break;
       case 'sorteo':
         if (E.sorteos.indexOf(v) >= 0) E.sorteos = E.sorteos.filter(function (x) { return x !== v; });
         else { E.sorteos.push(v); E.sorteos.sort(function (a, b) { return a - b; }); }
@@ -247,8 +248,9 @@
       case 'sorteolago': E.sorteos = v ? [v] : []; break;
       case 'abrir': E.botAbierto = true; break;
       case 'abrirlago': E.botAbierto = true; E.mangasAbiertas = { desde: v.desde, hasta: v.hasta }; break;
-      case 'cerrar': E.botAbierto = false; E.enCurso = 0; E.mangasAbiertas = null; break;
-      case 'encurso': E.enCurso = Number(v); break;
+      case 'cerrar': E.sinGrabar = v && v.grabar ? [] : porGrabar(); if (v && v.grabar) E.tgManga = 0; E.botAbierto = false; E.enCurso = 0; E.mangasAbiertas = null; break;
+      case 'encurso': E.enCurso = Number(v.manga || v); if (v.grabar) E.tgManga = 0; break;
+      case 'grabarlago': E.sinGrabar = []; E.tgManga = 0; break;
     }
   }
   function pendiente(campo) { return COLA.some(function (o) { return o.campo === campo; }); }
@@ -276,6 +278,23 @@
     window._si = function () { cerrarPanel(); fn(); };
     panel('<h3>' + esc(pregunta) + '</h3><button class="b' + (rojo ? ' rojo' : '') + '" onclick="_si()">' + esc(textoSi) +
           '</button><button class="b no" onclick="cerrarPanel()">CANCELAR</button>');
+  }
+  // LAGO: al cerrar no se borra nada; el director decide si se graban las capturas
+  function mangasTxt(l) {
+    if (l.length === 1) return 'la manga ' + l[0];
+    return l[l.length - 1] - l[0] === l.length - 1 ? 'las mangas ' + l[0] + ' a ' + l[l.length - 1] : 'las mangas ' + l.join(', ');
+  }
+  function porGrabar() {
+    var l = (E.sinGrabar || []).slice(), ab = E.mangasAbiertas;
+    if (ab) for (var i = ab.desde; i <= ab.hasta; i++) l.push(i);
+    if (E.tgManga) l.push(E.tgManga);
+    return l.filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; });
+  }
+  function pedirPermiso(pregunta, verbo, fn) {
+    window._con = function (g) { cerrarPanel(); fn(g); };
+    panel('<h3>' + esc(pregunta) + '</h3><div style="font-size:16px;margin-bottom:6px">¿Da permiso para grabar las capturas de ' + mangasTxt(porGrabar()) + '?<br>No se borra ninguna. Si no las graba ahora, puede hacerlo después.</div>' +
+      '<button class="b rojo" onclick="_con(true)">' + verbo + ' Y GRABAR</button><button class="b" onclick="_con(false)">' + verbo + ' SIN GRABAR</button>' +
+      '<button class="b no" onclick="cerrarPanel()">CANCELAR</button>');
   }
   function elegirNumero(pregunta, max, fn) {
     window._ok = function () {
@@ -336,8 +355,8 @@
     var abL = E.lago ? E.mangasAbiertas : null;
     w += fila(abL && botOn ? 'Bot abierto · mangas ' + abL.desde + ' a ' + abL.hasta : 'Bot abierto', botOn, function () {
       if (botOn) {
-        confirmar('¿Cerrar el bot?' + (abL ? ' Las mangas ' + abL.desde + ' a ' + abL.hasta + ' se ordenarán por dorsal y quedarán cerradas.' : ' El campeonato quedará en pausa.'),
-                  'SÍ, CERRAR EL BOT', function () { accion('cerrar'); }, true);
+        if (E.lago && porGrabar().length) pedirPermiso('¿Cerrar el bot?', 'CERRAR', function (g) { accion('cerrar', { grabar: g }); });
+          else confirmar('¿Cerrar el bot? El campeonato quedará en pausa.', 'SÍ, CERRAR EL BOT', function () { accion('cerrar'); }, true);
       } else if (E.lago) {
         elegirMangasLago();
       } else {
@@ -346,7 +365,11 @@
     }, false, 'botAbierto');
     if (E.lago) {
       w += filaFlecha(E.enCurso ? 'Manga ' + E.enCurso + ' en curso' : 'Ninguna manga en curso', function () {
-        elegirNumero('¿Qué manga está en curso?', E.nMangas, function (n) { if (n > 0) accion('encurso', n); });
+        elegirNumero('¿Qué manga está en curso?', E.nMangas, function (n) {
+            if (!(n > 0)) return;
+            if (E.tgManga && E.tgManga !== n) confirmar('Hay ' + E.tgCapturas + ' capturas de Telegram de la manga ' + E.tgManga + '. ¿Da permiso para grabarlas y pasar a la manga ' + n + '?', 'SÍ, GRABAR Y PASAR', function () { accion('encurso', { manga: n, grabar: true }); });
+            else accion('encurso', n);
+          });
       }, !botOn);
     } else {
       for (var f = 1; f <= E.nFases; f++) (function (f) {
@@ -355,6 +378,9 @@
         }, !botOn, E.enCurso === f ? 'enCurso' : '');
       })(f);
     }
+      if (E.lago && !botOn && porGrabar().length) w += filaFlecha('Grabar capturas pendientes de ' + mangasTxt(porGrabar()), function () {
+        confirmar('¿Da permiso para grabar las capturas de ' + mangasTxt(porGrabar()) + '?', 'SÍ, GRABAR', function () { accion('grabarlago'); });
+      });
     h += seccion('WEB Y BOT', w);
 
     var c = fila('Capturas en la web', E.capturasWeb, function () { accion('capturas', !E.capturasWeb); }, false, 'capturasWeb');
@@ -362,6 +388,7 @@
     c += fila('Apagón', E.apagon, function () { accion('apagon', !E.apagon); }, false, 'apagon');
     c += fila('Campeonato finalizado', E.finalizado, function () {
       if (E.finalizado) accion('finalizado', false);
+      else if (E.lago && porGrabar().length) pedirPermiso('¿Dar el campeonato por finalizado? La web mostrará el podio.', 'FINALIZAR', function (g) { accion('finalizado', { grabar: g }); });
       else confirmar('¿Dar el campeonato por finalizado? La web mostrará el podio.', 'SÍ, FINALIZAR', function () { accion('finalizado', true); }, true);
     }, false, 'finalizado');
     h += seccion('CLASIFICACIÓN', c);

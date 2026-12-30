@@ -61,7 +61,7 @@ function llamar(cuerpo, alAcabar) {
 function enviarCola() {
   if (enviando || !cola.length) return;
   enviando = true;
-  var lote = cola.slice(0, 40);
+  var lote = pmLote();                                               // permiso.js: cada foto va sola
   var des = desfaseActual();
   lote.forEach(function (it) { if (it.desfase === null && des !== null) it.desfase = des; });
   llamar({ accion: 'lote', items: lote }, function (r) {
@@ -76,8 +76,9 @@ function enviarCola() {
       if (!res.ok && res.reintentar) return;                         // se queda en la cola
       cola = cola.filter(function (c) { return c.id !== res.id; });
       caps.forEach(function (c) { if (c.id === res.id) c.est = res.ok ? 'OK' : 'NO'; });
+      var it = lote.filter(function (x) { return x.id === res.id; })[0] || {};
+      if (pmRespuesta(res, it)) return;                              // fase cerrada: necesita permiso del director
       if (!res.ok) {
-        var it = lote.filter(function (x) { return x.id === res.id; })[0] || {};
         rechazadas.push(horaTxt(it.ts || Date.now()) + ' · dorsal ' + (it.pescador || '') + ' · ' + (it.medida !== undefined ? it.medida : it.tipo) + ' → ' + (res.texto || 'no aceptado'));
       }
     });
@@ -90,7 +91,7 @@ function enviarCola() {
 
 function comprobarReloj() {
   if (enviando || cola.length) return;
-  llamar({ accion: 'hora' }, function (r) { hayRed = !!(r && r.ok); pintarEstado(); });
+  llamar({ accion: 'hora', espera: pmEnEspera() }, function (r) { hayRed = !!(r && r.ok); pintarEstado(); if (r) pmDecididas(r.decididas); });
 }
 
 // ---------- Barra de estado ----------

@@ -214,6 +214,7 @@
     abrir: function () { return 'Abrir el bot'; },
     abrirlago: function (v) { return 'Abrir el bot · mangas ' + v.desde + ' a ' + v.hasta; },
     cerrar: function (v) { return 'Cerrar el bot' + (v ? (v.grabar ? ' y grabar' : ' sin grabar') : ''); },
+    solicitud: function (v) { return (v.si ? 'Autorizar' : 'NO autorizar') + (v.ids.length > 1 ? ' ' + v.ids.length + ' que llegaron tarde' : (E.solicitudes || []).filter(function (s) { return s.id === v.ids[0]; }).map(function (s) { return ' ' + solTxt(s); }).join('')); },
     grabarlago: function () { return 'Grabar capturas pendientes'; },
     encurso: function (v) { return (E.lago ? 'Manga ' : 'Fase ') + (v.manga || v) + ' en curso'; }
   };
@@ -250,6 +251,7 @@
       case 'abrirlago': E.botAbierto = true; E.mangasAbiertas = { desde: v.desde, hasta: v.hasta }; break;
       case 'cerrar': E.sinGrabar = v && v.grabar ? [] : porGrabar(); if (v && v.grabar) E.tgManga = 0; E.botAbierto = false; E.enCurso = 0; E.mangasAbiertas = null; break;
       case 'encurso': E.enCurso = Number(v.manga || v); if (v.grabar) E.tgManga = 0; break;
+      case 'solicitud': E.solicitudes = (E.solicitudes || []).filter(function (s) { return v.ids.indexOf(s.id) < 0; }); break;
       case 'grabarlago': E.sinGrabar = []; E.tgManga = 0; break;
     }
   }
@@ -315,6 +317,38 @@
     else { r.className = 'con'; r.textContent = (enviando ? 'Enviando órdenes… · ' : '') + 'Datos de las ' + hhmm(CUANDO); }
   }
 
+  // RÍO, FASE CERRADA: nada entra ni cambia sin permiso del director
+  function solTxt(s) { return (s.tipo === 'CORRECCION' ? '✏️ ' : '⏳ ') + 'D' + s.pescador + ' · fase ' + s.fase + ' · ' + (s.tipo === 'CORRECCION' ? s.detalle : 'llegó tarde'); }
+  function solSeccion() {
+    var l = E.solicitudes || [], h = '';
+    if (!l.length) return '';
+    l.forEach(function (s) { h += filaFlecha(solTxt(s), function () { solVer(s); }); });
+    var at = l.filter(function (s) { return s.tipo === 'ATRASADAS'; });
+    if (at.length > 1) h += filaFlecha('AUTORIZAR LAS ' + at.length + ' QUE LLEGARON TARDE', function () {
+      confirmar('¿Autorizar las ' + at.length + '? Cada una irá a la fase de su plica.', 'SÍ, AUTORIZAR', function () { accion('solicitud', { ids: at.map(function (s) { return s.id; }), si: true }); });
+    });
+    return seccion('PIDEN PERMISO (' + l.length + ')', h, 'mal');
+  }
+  function solVer(s) {
+    var corr = s.tipo === 'CORRECCION';
+    window._sol = function (si) { cerrarPanel(); accion('solicitud', { ids: [s.id], si: si }); };
+    panel('<h3>' + (corr ? 'PIDE CORREGIR UNA CAPTURA' : 'LLEGÓ CON LA FASE CERRADA') + '</h3><div style="font-size:17px;margin-bottom:8px">Fase ' + s.fase + ' · manga ' + s.manga +
+      '<br>Control D' + s.control + ' → pescador D' + s.pescador + '<br><b>' + esc(s.detalle) + '</b><br><small>Recibido: ' + esc(s.llegada) + '</small></div>' +
+      (corr ? '<div id="solFoto" style="margin-bottom:8px">Cargando la foto de la plica…</div>' : '') +
+      '<button id="solSi" class="b"' + (corr ? ' disabled style="opacity:.4"' : '') + ' onclick="_sol(true)">SÍ, AUTORIZAR</button><button class="b rojo" onclick="_sol(false)">NO AUTORIZAR</button>' +
+      '<button class="b no" onclick="cerrarPanel()">DECIDIR LUEGO</button>');
+    if (!corr) return;
+    solPedirFoto(s.id, function (r) {
+      var c = el('solFoto'), b = el('solSi');
+      if (!c) return;
+      if (!r || !r.ok || !/^[A-Za-z0-9+\/=]+$/.test(r.foto || '')) { c.textContent = 'No se ha podido cargar la foto. Sin verla no se puede autorizar: inténtelo otra vez.'; return; }
+      c.innerHTML = '<div style="max-height:55vh;overflow:auto"><img id="solImg" style="width:100%;border-radius:8px" src="data:image/jpeg;base64,' + r.foto + '"></div><small>Toque la foto para ampliarla.</small>';
+      el('solImg').onclick = function () { this.style.width = this.style.width === '100%' ? '250%' : '100%'; };
+      b.disabled = false; b.style.opacity = 1;
+    });
+  }
+  function solPedirFoto(id, fin) { llamar({ op: 'foto', id: id }, fin); }
+
   function pintar() {
     pintarRed();
     if (!E) return;
@@ -338,6 +372,7 @@
       h += seccion('ÓRDENES NO APLICADAS', q, 'mal');
     }
 
+    h += solSeccion();
     var s = '';
     if (E.lago) {
       var ult = E.sorteos.length ? E.sorteos[0] : 0;

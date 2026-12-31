@@ -38,6 +38,7 @@ function encolar(item) {
   item.ts = item.ts || Date.now();          // HORA DEL MÓVIL en el momento de pulsar
   item.desfase = desfaseActual();
   item.movil = MOVIL;
+  item.cuando = Date.now();                 // cuándo se hace (en una corrección, «ts» es la hora de la captura)
   cola.push(item);
   guardarTodo();
   pintarEstado();

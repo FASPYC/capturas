@@ -16,8 +16,10 @@ var fotoLista = null;                      // { id, foto } hecha y sin enviar
   caja.addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
     var p = pmDe(b.getAttribute('data-id')), q = b.getAttribute('data-q');
-    if (q === 'vistos') { permisos = permisos.filter(function (x) { return x.est === 'FOTO' || x.est === 'ESP'; }); return pmGuardar(); }
+    if (q === 'vistos') { permisos = permisos.filter(function (x) { return x.est === 'FOTO' || x.est === 'ESP' || x.est === 'MOV'; }); return pmGuardar(); }
     if (!p) return;
+    if (q === 'movil') return pmPideMovil(p);
+    if (q === 'nomovil') return pmDejaMovil(p);
     if (q === 'foto') { inp.value = ''; inp.setAttribute('data-id', p.id); inp.click(); }
     if (q === 'enviar' && fotoLista && fotoLista.id === p.id) pmEnviar(p);
     if (q === 'dejar') { pmDeshacer(p); permisos = permisos.filter(function (x) { return x !== p; }); fotoLista = null; pmGuardar(); }
@@ -81,6 +83,8 @@ function pmLote() {
 }
 // true si la respuesta es de las que piden permiso
 function pmRespuesta(res, it) {
+  if (it.tipo === 'movil') return pmRespMovil(res, it);
+  if (res.otroMovil) { pmRetener(it); return true; }
   if (it.tipo === 'solicitud' || it.conFoto) { try { localStorage.removeItem('fc_foto_' + it.id); } catch (e) {} }
   if (it.tipo === 'correccion' && res.ok) {        // la captura aún estaba en espera (o la fase abierta): se ha cambiado sin más
     permisos = permisos.filter(function (x) { return x.id !== it.corrige; });
@@ -119,6 +123,7 @@ function pmDecididas(d) {
   Object.keys(d || {}).forEach(function (id) {
     var p = pmDe(id); if (!p || p.est !== 'ESP') return;
     p.est = d[id]; hay = true;
+    if (p.tipo === 'movil') return p.est === 'SI' ? pmSuelta(p) : pmDescarta(p, 'el director no ha autorizado este móvil');
     if (p.est === 'NO' && p.corrige) pmDeshacer(p);
   });
   if (hay) pmGuardar();
@@ -133,6 +138,7 @@ function pmPintar() {
       (p.tipo === 'encuentro' ? 'encuentro' : !p.corrige ? txt(p.medida) : String(p.medida).toUpperCase() === 'BORRAR' ? 'borrar ' + txt(p.de) : txt(p.de) + ' → ' + txt(p.medida));
   };
   permisos.forEach(function (p) {
+    if (p.tipo === 'movil') { h += pmCajaMovil(p); return; }
     if (p.est !== 'FOTO') return;
     var mia = fotoLista && fotoLista.id === p.id;
     h += '<div class="msg rosa" style="display:block"><b>FASE CERRADA · CORRECCIÓN SIN HACER</b>\n' + que(p) + '\nNecesita el permiso del director. Haga una foto de la plica en la que se lea bien esa captura.' +
@@ -142,7 +148,7 @@ function pmPintar() {
       '<button data-q="dejar" data-id="' + p.id + '" class="blanco">DEJAR LA CAPTURA COMO ESTABA</button></div>';
   });
   var grupo = function (est, clase, titulo, seg) {
-    var l = permisos.filter(function (p) { return p.est === est && (est !== 'ESP' || (p.fuera ? 'F' : p.seg ? 'S' : '') === (seg || '')); });
+    var l = permisos.filter(function (p) { return p.tipo !== 'movil' && p.est === est && (est !== 'ESP' || (p.fuera ? 'F' : p.seg ? 'S' : '') === (seg || '')); });
     if (!l.length) return;
     h += '<div class="msg ' + clase + '" style="display:block"><b>' + titulo + '</b>\n' + l.map(que).join('\n') + '</div>';
   };
@@ -154,6 +160,65 @@ function pmPintar() {
   if (permisos.some(function (p) { return p.est === 'SI' || p.est === 'NO'; })) h += '<button data-q="vistos" class="blanco">ENTENDIDO</button>';
   c.innerHTML = h;
 }
+
+// ================= RÍO: LA PLICA ESTÁ EN OTRO MÓVIL (averiado o sin batería) =================
+// Lo que se anota aquí no se pierde: se queda retenido y, si el director autoriza este móvil, se envía solo con su hora.
+var retenidos = lsGet('fc_ret', []);
+function pmRet() { return retenidos || []; }
+function pmDeEsa(p) { return function (x) { return String(x.fase) === String(p.fase) && Number(x.control) === Number(p.control); }; }
+function pmRetener(it) {
+  retenidos.push(it); lsSet('fc_ret', retenidos);
+  var mia = pmDeEsa(it);
+  if (permisos.some(function (x) { return x.tipo === 'movil' && mia(x) && (x.est === 'MOV' || x.est === 'ESP'); })) return pmPintar();
+  permisos = permisos.filter(function (x) { return !(x.tipo === 'movil' && mia(x)); });
+  permisos.push({ id: nuevoId(), tipo: 'movil', est: 'MOV', fase: it.fase, manga: it.manga, control: it.control, ts: it.ts });
+  pmGuardar();
+}
+function pmPideMovil(p) {
+  p.est = 'ESP'; p.ts = Date.now(); p.id = nuevoId(); pmGuardar();
+  var suya = ses && String(ses.f) === String(p.fase) && Number(ses.d) === Number(p.control);
+  encolar({ id: p.id, tipo: 'movil', fase: p.fase, manga: p.manga, control: p.control, codigo: suya ? ses.k || '' : '' });
+}
+function pmRespMovil(res, it) {
+  var p = pmDe(it.id); if (!p) return true;
+  if (!res.ok) p.est = 'MOV';
+  else if (res.libre) { p.est = 'SI'; pmSuelta(p); }   // la plica ya estaba libre
+  pmGuardar();
+  return true;                                         // si espera, la respuesta la trae pmDecididas
+}
+function pmSuelta(p) {                                 // autorizado: lo retenido vuelve a la cola, en su orden
+  var mia = pmDeEsa(p);
+  cola = retenidos.filter(mia).concat(cola);
+  retenidos = retenidos.filter(function (x) { return !mia(x); });
+  guardarTodo(); lsSet('fc_ret', retenidos);
+  setTimeout(function () { pintarEstado(); enviarCola(); }, 50);
+}
+function pmDescarta(p, porque) {
+  var mia = pmDeEsa(p);
+  retenidos.filter(mia).forEach(function (it) {
+    rechazadas.push(horaTxt(it.ts) + ' · dorsal ' + (it.pescador || '') + ' · ' + (it.medida !== undefined ? it.medida : it.tipo) + ' → ' + porque);
+    caps.forEach(function (c) { if (c.id === it.id) c.anul = true; });
+    try { localStorage.removeItem('fc_foto_' + it.id); } catch (e) {}
+  });
+  retenidos = retenidos.filter(function (x) { return !mia(x); });
+  guardarTodo(); lsSet('fc_ret', retenidos); pintarEstado();
+  if (typeof alCambiarDatos === 'function') alCambiarDatos();
+}
+function pmDejaMovil(p) {
+  if (retenidos.filter(pmDeEsa(p)).some(function (x) { return x.tipo === 'captura'; }) && !confirm('Las capturas anotadas en este móvil NO se registrarán. ¿Seguro?')) return;
+  permisos = permisos.filter(function (x) { return x !== p; });
+  pmDescarta(p, 'no se pidió permiso para este móvil'); pmGuardar();
+}
+function pmCajaMovil(p) {
+  var n = pmRet().filter(pmDeEsa(p)).filter(function (x) { return x.tipo === 'captura'; }).length;
+  var t = 'Plica del D. ' + p.control + ' · fase ' + p.fase, g = n ? '\nCapturas guardadas aquí sin registrar: ' + n + '.' : '';
+  if (p.est === 'MOV') return '<div class="msg rosa" style="display:block"><b>ESTA PLICA SE ESTÁ USANDO EN OTRO MÓVIL</b>\n' + t + g + '\nSi el otro móvil está averiado o sin batería, pida permiso para seguir con este.' +
+    '<button data-q="movil" data-id="' + p.id + '" class="azul2">PEDIR PERMISO AL DIRECTOR</button><button data-q="nomovil" data-id="' + p.id + '" class="blanco">NO PEDIRLO</button></div>';
+  if (p.est === 'ESP') return '<div class="msg amar" style="display:block"><b>PERMISO PEDIDO PARA USAR ESTE MÓVIL</b>\n' + t + g + '\nPuede seguir anotando: se registrará con su hora si el director lo autoriza.</div>';
+  if (p.est === 'SI') return '<div class="msg verde" style="display:block"><b>✔ AUTORIZADO: SIGA CON ESTE MÓVIL</b>\n' + t + '\nNo repita las capturas que ya anotó el otro móvil: se enviarán solas cuando se encienda.</div>';
+  return '<div class="msg rosa" style="display:block"><b>✖ EL DIRECTOR NO HA AUTORIZADO ESTE MÓVIL</b>\n' + t + '</div>';
+}
+pmPintar();
 
 // ================= FOTO EN LAS INCIDENCIAS (río y lago) =================
 var fotoInc = '';                          // foto de la incidencia que se está escribiendo

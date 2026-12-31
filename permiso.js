@@ -108,6 +108,7 @@ function pmRespuesta(res, it) {
     permisos.push(p);
   }
   p.est = res.foto ? 'FOTO' : 'ESP';
+  if (res.seguidas) p.seg = true;
   pmGuardar();
   return true;
 }
@@ -139,11 +140,12 @@ function pmPintar() {
       '<button data-q="foto" data-id="' + p.id + '" class="' + (mia ? 'blanco' : 'azul2') + '">📷 ' + (mia ? 'REPETIR LA FOTO' : 'FOTO DE LA PLICA') + '</button>' +
       '<button data-q="dejar" data-id="' + p.id + '" class="blanco">DEJAR LA CAPTURA COMO ESTABA</button></div>';
   });
-  var grupo = function (est, clase, titulo) {
-    var l = permisos.filter(function (p) { return p.est === est; });
+  var grupo = function (est, clase, titulo, seg) {
+    var l = permisos.filter(function (p) { return p.est === est && (est !== 'ESP' || !!p.seg === !!seg); });
     if (!l.length) return;
     h += '<div class="msg ' + clase + '" style="display:block"><b>' + titulo + '</b>\n' + l.map(que).join('\n') + '</div>';
   };
+  grupo('ESP', 'rosa', '3 CAPTURAS EN 1 MINUTO · NO REGISTRADAS</b>\nNecesitan el permiso del director. Ya se le ha pedido:<b>', true);
   grupo('ESP', 'amar', 'EN ESPERA DEL PERMISO DEL DIRECTOR');
   grupo('SI', 'verde', '✔ AUTORIZADO POR EL DIRECTOR');
   grupo('NO', 'rosa', '✖ EL DIRECTOR NO LO HA AUTORIZADO');

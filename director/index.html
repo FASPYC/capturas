@@ -195,6 +195,7 @@
       case 'sorteolago': return 'ultSorteo';
       case 'abrir': case 'abrirlago': case 'cerrar': return 'botAbierto';
       case 'encurso': return 'enCurso';
+      case 'ctoanterior': return 'ctoAnteriorId';
     }
     return '';
   }
@@ -205,6 +206,7 @@
   }
   var TEXTOS = {
     web: function (v) { return v ? 'Web abierta' : 'Web cerrada'; },
+    ctoanterior: function (v) { return 'En la web: ' + (v.id ? v.nombre : 'el de ahora (en directo)'); },
     capturas: function (v) { return 'Capturas en la web: ' + (v ? 'SÍ' : 'NO'); },
     tramos: function (v) { return 'Tramos en la web: ' + (v ? 'SÍ' : 'NO'); },
     apagon: function (v) { return 'Apagón: ' + (v ? 'SÍ' : 'NO'); },
@@ -238,6 +240,7 @@
     var v = o.valor;
     switch (o.accion) {
       case 'web': E.webAbierta = !!v; break;
+      case 'ctoanterior': E.ctoAnteriorId = v.id; E.ctoAnteriorNombre = v.nombre; break;
       case 'capturas': E.capturasWeb = !!v; break;
       case 'tramos': E.tramosWeb = !!v; break;
       case 'apagon': E.apagon = !!v; break;
@@ -349,6 +352,42 @@
   }
   function solPedirFoto(id, fin) { llamar({ op: 'foto', id: id }, fin); }
 
+  // ---------- EN LA WEB SE VE: qué campeonato enseña la web (igual en todos los programas) ----------
+  function ctoSec() {
+    var g = !!E.ctoAnteriorId;
+    ACC.push(elegirCtoWeb);
+    return seccion('EN LA WEB SE VE', '<div style="padding:13px 14px"><span style="display:inline-block;font-size:13px;font-weight:bold;border-radius:12px;padding:4px 11px;margin-bottom:8px;' +
+      (g ? 'background:#f0dcc0;color:#7a4300">GUARDADO' : 'background:#43923f;color:#fff">EN DIRECTO') + '</span><div style="font-size:18px;font-weight:bold;line-height:1.25">' +
+      esc(g ? (E.ctoAnteriorNombre || 'Un campeonato guardado') : (E.campeonato || 'El campeonato de esta hoja')) + '</div>' +
+      '<div onclick="pulsar(' + (ACC.length - 1) + ')" style="background:#3f6db0;color:#fff;border-radius:10px;text-align:center;font-weight:bold;font-size:17px;padding:13px;margin-top:12px;cursor:pointer">CAMBIAR</div></div>');
+  }
+  function elegirCtoWeb() {
+    var l = [], vale = true, sel = E.ctoAnteriorId || '';
+    window._cto = function (i) {
+      var x = i < 0 ? { id: '', nombre: '' } : l[i];
+      vale = false; cerrarPanel();
+      if (x.id !== sel) accion('ctoanterior', { id: x.id, nombre: x.nombre });
+    };
+    window._ctoNo = function () { vale = false; cerrarPanel(); };
+    function op(i, titulo, pie, marcado, color) {
+      return '<div onclick="_cto(' + i + ')" style="border:2px solid ' + color + ';background:' + (marcado ? '#e8eef8' : i < 0 ? '#eaf5e9' : '#fff') + ';border-radius:12px;padding:12px;margin-bottom:9px;font-size:16.5px;font-weight:bold;line-height:1.25;cursor:pointer">' +
+        (marcado ? '✓ ' : '') + esc(titulo) + '<div style="font-weight:normal;font-size:13.5px;color:#555;margin-top:3px">' + esc(marcado ? 'Se está viendo ahora' : pie) + '</div></div>';
+    }
+    function ver(texto) {
+      var h = '<h3>¿QUÉ CAMPEONATO SE VE EN LA WEB?</h3><div style="max-height:55vh;overflow:auto">' + op(-1, 'EL NUEVO, EN DIRECTO', E.campeonato || '', !sel, '#43923f') +
+        '<div style="font-size:14px;font-weight:bold;color:#666;margin:14px 0 8px">GUARDADOS</div>';
+      l.forEach(function (x, i) { h += op(i, x.nombre, x.fecha ? 'Guardado el ' + x.fecha : '', x.id === sel, x.id === sel ? '#3f6db0' : '#b9c4d6'); });
+      panel(h + (texto ? '<div style="color:#666">' + texto + '</div>' : '') + '</div><button class="b no" onclick="_ctoNo()">CANCELAR</button>');
+    }
+    ver('Cargando la lista…');
+    ctosPedir(function (r) {
+      if (!vale) return;
+      if (r && r.ok) { l = r.lista || []; ver(l.length ? '' : 'No hay ninguno guardado.'); }
+      else ver('No se ha podido cargar la lista. Hace falta cobertura.');
+    });
+  }
+  function ctosPedir(fin) { llamar({ op: 'ctos' }, fin); }
+
   function pintar() {
     pintarRed();
     if (!E) return;
@@ -373,6 +412,7 @@
     }
 
     h += solSeccion();
+    h += ctoSec();
     var s = '';
     if (E.lago) {
       var ult = E.sorteos.length ? E.sorteos[0] : 0;

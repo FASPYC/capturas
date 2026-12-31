@@ -109,6 +109,7 @@ function pmRespuesta(res, it) {
   }
   p.est = res.foto ? 'FOTO' : 'ESP';
   if (res.seguidas) p.seg = true;
+  if (res.fuera) p.fuera = true;
   pmGuardar();
   return true;
 }
@@ -141,11 +142,12 @@ function pmPintar() {
       '<button data-q="dejar" data-id="' + p.id + '" class="blanco">DEJAR LA CAPTURA COMO ESTABA</button></div>';
   });
   var grupo = function (est, clase, titulo, seg) {
-    var l = permisos.filter(function (p) { return p.est === est && (est !== 'ESP' || !!p.seg === !!seg); });
+    var l = permisos.filter(function (p) { return p.est === est && (est !== 'ESP' || (p.fuera ? 'F' : p.seg ? 'S' : '') === (seg || '')); });
     if (!l.length) return;
     h += '<div class="msg ' + clase + '" style="display:block"><b>' + titulo + '</b>\n' + l.map(que).join('\n') + '</div>';
   };
-  grupo('ESP', 'rosa', '3 CAPTURAS EN 1 MINUTO · NO REGISTRADAS</b>\nNecesitan el permiso del director. Ya se le ha pedido:<b>', true);
+  grupo('ESP', 'rosa', '3 CAPTURAS EN 1 MINUTO · NO REGISTRADAS</b>\nNecesitan el permiso del director. Ya se le ha pedido:<b>', 'S');
+  grupo('ESP', 'rosa', 'LA MANGA HA TERMINADO · NO REGISTRADAS</b>\nLas capturas grabadas no se registrarán sin la comunicación de la incidencia y permiso del director.\nPulse «✍ ESCRIBIR INCIDENCIA». El permiso ya se le ha pedido:<b>', 'F');
   grupo('ESP', 'amar', 'EN ESPERA DEL PERMISO DEL DIRECTOR');
   grupo('SI', 'verde', '✔ AUTORIZADO POR EL DIRECTOR');
   grupo('NO', 'rosa', '✖ EL DIRECTOR NO LO HA AUTORIZADO');

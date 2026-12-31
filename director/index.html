@@ -318,12 +318,12 @@
   }
 
   // RÍO, FASE CERRADA: nada entra ni cambia sin permiso del director
-  function solTxt(s) { return (s.tipo === 'CORRECCION' ? '✏️ ' : '⏳ ') + 'D' + s.pescador + ' · fase ' + s.fase + ' · ' + (s.tipo === 'CORRECCION' ? s.detalle : s.seg ? 'capturas seguidas' : 'llegó tarde'); }
+  function solTxt(s) { return (s.tipo === 'CORRECCION' ? '✏️ ' : '⏳ ') + 'D' + s.pescador + ' · fase ' + s.fase + ' · ' + (s.tipo === 'CORRECCION' ? s.detalle : s.fuera ? 'fuera de hora' : s.seg ? 'capturas seguidas' : 'llegó tarde'); }
   function solSeccion() {
     var l = E.solicitudes || [], h = '';
     if (!l.length) return '';
     l.forEach(function (s) { h += filaFlecha(solTxt(s), function () { solVer(s); }); });
-    var at = l.filter(function (s) { return s.tipo === 'ATRASADAS' && !s.seg; });
+    var at = l.filter(function (s) { return s.tipo === 'ATRASADAS' && !s.seg && !s.fuera; });
     if (at.length > 1) h += filaFlecha('AUTORIZAR LAS ' + at.length + ' QUE LLEGARON TARDE', function () {
       confirmar('¿Autorizar las ' + at.length + '? Cada una irá a la fase de su plica.', 'SÍ, AUTORIZAR', function () { accion('solicitud', { ids: at.map(function (s) { return s.id; }), si: true }); });
     });
@@ -332,7 +332,7 @@
   function solVer(s) {
     var corr = s.tipo === 'CORRECCION';
     window._sol = function (si) { cerrarPanel(); accion('solicitud', { ids: [s.id], si: si }); };
-    panel('<h3>' + (corr ? 'PIDE CORREGIR UNA CAPTURA' : s.seg ? '3 CAPTURAS EN 1 MINUTO' : 'LLEGÓ CON LA FASE CERRADA') + '</h3><div style="font-size:17px;margin-bottom:8px">Fase ' + s.fase + ' · manga ' + s.manga +
+    panel('<h3>' + (corr ? 'PIDE CORREGIR UNA CAPTURA' : s.fuera ? 'FUERA DE HORA · LA MANGA TERMINÓ A LAS ' + esc(s.fuera) + (s.seg ? ' · Y 3 EN 1 MINUTO' : '') : s.seg ? '3 CAPTURAS EN 1 MINUTO' : 'LLEGÓ CON LA FASE CERRADA') + '</h3><div style="font-size:17px;margin-bottom:8px">Fase ' + s.fase + ' · manga ' + s.manga +
       '<br>Control ' + (s.quien ? esc(s.quien) : 'D' + s.control) + ' → pescador D' + s.pescador + '<br><b>' + esc(s.detalle) + '</b><br><small>Recibido: ' + esc(s.llegada) + '</small></div>' +
       (corr ? '<div id="solFoto" style="margin-bottom:8px">Cargando la foto de la plica…</div>' : '') +
       '<button id="solSi" class="b"' + (corr ? ' disabled style="opacity:.4"' : '') + ' onclick="_sol(true)">SÍ, AUTORIZAR</button><button class="b rojo" onclick="_sol(false)">NO AUTORIZAR</button>' +
